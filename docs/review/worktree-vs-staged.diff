@@ -1,0 +1,1759 @@
+diff --git a/PaperProof_2.3_TEST_PLAN.md b/PaperProof_2.3_TEST_PLAN.md
+index d1f924c..cd10e0e 100644
+--- a/PaperProof_2.3_TEST_PLAN.md
++++ b/PaperProof_2.3_TEST_PLAN.md
+@@ -1,6 +1,6 @@
+ # PaperProof 2.3 测试计划（TEST_PLAN）
+ 
+-> **状态说明（2026-12-15 更新）：第 3 节 M1–M5 / MB1–MB10、第 3.1 节 6.1–6.6、第 3.2 节 3.2.1–3.2.16、第 4 节 SY1–SY5 已实现并运行通过；其余各节仍为“待实现、待运行”。**
++> **状态说明（2026-12-16 更新）：第 3 节 M1–M5 / MB1–MB10、第 3.1 节 6.1–6.6、第 3.2 节 3.2.1–3.2.25、第 4 节 SY1–SY5 已实现并运行通过；其余各节仍为“待实现、待运行”。**
+ > 本文件不代表整体测试通过；不得据此声称准确率、覆盖率、真实模板适配或迁移成功。
+ > 统一的通过标准：表中"预期结果"与"预期数据库变化"同时成立，且页面显示符合"预期页面"；任一不符即失败。
+ 
+@@ -104,7 +104,7 @@
+ | 3.2.1 | `[1]`、`[1,2]`、`[1, 2, 3]`、`[1-3]`、`[1,3-5]`、中文逗号 | 逐次出现记录；出现次数与不同文献数分别统计 | 已实现、已运行通过 |
+ | 3.2.2 | 组合引用 `[1,3-5]` | 拆成 4 条关系，共享原始组合文本与位置，保留 item_index | 已实现、已运行通过 |
+ | 3.2.3 | 同一位置重复扫描 | 不重复计数 | 已实现、已运行通过 |
+-| 3.2.4 | `[2024]` | 记 `ambiguous_year_like`，不当引用，不单独降级（待确认） | 已实现、已运行通过 |
++| 3.2.4 | `[2024]` | 记 `ambiguous_year_like`，不当引用，不单独降级（阶段一已冻结） | 已实现、已运行通过 |
+ | 3.2.5 | `[5-3]`、`[1-50]`、`[0]`、`[1,]`、未闭合 | 记诊断并置 `not_synced`，位置可定位 | 已实现、已运行通过 |
+ | 3.2.6 | 正文表格内引用 | 作为正文引用扫描，标注 source=table | 已实现、已运行通过 |
+ | 3.2.7 | 正文文本框/脚注/未完整表格/截断 | `citation_sync='unknown'`，原因可读 | 已实现、已运行通过 |
+@@ -114,6 +114,15 @@
+ | 3.2.10b | 系统编号为空或重复（信息不可靠） | `citation_sync='unknown'`；不擅自重排 | 已实现；纯判定函数测试通过（数据库约束下不可达分支） |
+ | 3.2.15 | 全文无可识别引用 | `synced`，但必须显示“未检测到可识别引用、不代表没有引用” | 已实现、已运行通过 |
+ | 3.2.16 | 两状态诊断互不覆盖 | 引用重算不改参考文献诊断；追加保持 `citation_sync` | 已实现、已运行通过 |
++| 3.2.17 | 零可识别引用（作者—年份/上标/普通文本） | 不得断言全部未引用；`uncited_status=no_recognizable_citations`，仅候选；`citation_sync` 不变 | 已实现、已运行通过 |
++| 3.2.18 | 表格覆盖 | 真空表格不降级；仅有未支持内容/混合表格未完整解析必须计为信息不足；正文表格引用扫描、参考文献表格条目抽取 | 已实现、已运行通过 |
++| 3.2.19 | 表格相邻同文单元格 | 独立单元格保留，合并单元格按 `w:tc` 去重 | 已实现、已运行通过 |
++| 3.2.20 | `CONTENT_LIMIT_BYTES` | 按 UTF-8 字节计；中/英/混排截断正确，数值不变 | 已实现、已运行通过 |
++| 3.2.21 | 重排后 stale / 补充材料 / 真实库守卫 | stale 保留覆盖摘要且页面不误判；supplement 不降级主文档；pytest 无条件拒绝真实库 | 已实现、已运行通过 |
++| 3.2.22 | supplement 生命周期 | 成功/失败/解析失败/重复/替换均不改变 main 的 id、is_current、文献关联、两状态、版本历史；main 替换单事务切换 | 已实现、已运行通过；删除入口不存在 |
++| 3.2.23 | 逐条 uncited 五维判定 | 数字/无数字/数字+作者年份/数字+上标/同文献多格式/部分映射/解释豁免/覆盖不足 | 已实现、已运行通过；解释存储未实现 |
++| 3.2.24 | 真实库四动作拦截 | 连接、初始化、探测、备份在 pytest+环境变量下均拒绝 | 已实现、已运行通过 |
++| 3.2.25 | 两次失败复现证据 | 旧断言 `assert True is False` 与中文截断 `19 != 15` 已复现并修正 | 已复现、已修正 |
+ | 3.2.11 | 末尾追加 / 中间重排 | 追加保持状态并刷新诊断；重排置 `not_synced` 且旧诊断标失效 | 已实现、已运行通过 |
+ | 3.2.12 | 上传解析期版本变化 | 旧结果拒绝写入，无部分更新 | 已实现、已运行通过（6.4） |
+ | 3.2.13 | 页面与数据库一致性 | AppTest 断言双状态、诊断表格、未知原因、边界文案 | 已实现、已运行通过 |
+@@ -236,11 +245,11 @@
+ 
+ ## 11. 尚未执行的声明
+ 
+-- 第 3 节 M/MB、第 3.1 节 6.1–6.6、第 3.2 节 3.2.1–3.2.16、第 4 节 SY 已实现并运行通过；**其余各节仍全部未实现、未运行**。
++- 第 3 节 M/MB、第 3.1 节 6.1–6.6、第 3.2 节 3.2.1–3.2.25、第 4 节 SY 已实现并运行通过；**其余各节仍全部未实现、未运行**。
+ - 3.2.14（报告同步状态）依赖报告模块，**未执行**。
+ - 3.2.10b 的编号为空/重复分支在数据库唯一索引与触发器下通常不可达，仅由防御代码与纯判定函数覆盖。
+ - 未完成真实学校模板 DOCX 的大样本验证；文本框、跨栏、复杂合并表格、上标/作者—年份引用的实际覆盖率未知。
+ - 未做多进程真实并发上传/重排压测（O10 仍未执行）。
+-- 身份依据规则（DOI）、`[2024]` 降级（已冻结为不降级）、未引用文献覆盖不足处置（方案 C 已批准）**待确认/待定项**；覆盖恢复后候选转正式 finding 的规则待定。
++- 身份依据规则（DOI）仍待批准、默认关闭；`[2024]` 已冻结为不降级；未引用文献覆盖不足处置已按方案 C 定稿；覆盖恢复后候选转正式 finding 的规则待定。
+ - 真实 2.2 历史库迁移兼容性**仍未验证**。
+ - 不得引用本文件声称整体“测试通过”“迁移成功”或“准确率/召回率达标”。
+diff --git a/database/db.py b/database/db.py
+index a30a743..1face45 100644
+--- a/database/db.py
++++ b/database/db.py
+@@ -42,10 +42,6 @@ _BUSY_NAMES = {"SQLITE_BUSY", "SQLITE_BUSY_SNAPSHOT", "SQLITE_BUSY_TIMEOUT", "SQ
+ #: 写事务标记：用于拦截"事务内做网络/AI/文件解析"。
+ _IN_WRITE_TRANSACTION: contextvars.ContextVar[bool] = contextvars.ContextVar("pp_in_write_tx", default=False)
+ 
+-#: 测试进程显式放行真实库的环境变量（仅用于人工验证，测试一律不应设置）。
+-ALLOW_REAL_DB_ENV = "PAPERPROOF_ALLOW_REAL_DB"
+-
+-
+ def _under_pytest() -> bool:
+     return bool(os.environ.get("PYTEST_CURRENT_TEST"))
+ 
+@@ -59,19 +55,23 @@ def is_real_db_path(path: Path | str) -> bool:
+         return False
+ 
+ 
+-def _guard_real_db(path: Path | str) -> None:
+-    """测试进程不得连接真实库（双重拦截之一；另一重在 tests/conftest.py）。"""
++def guard_real_db(path: Path | str) -> None:
++    """真实库保护：pytest 进程**无条件**拒绝真实库，环境变量不可绕过。
++
++    人工真实库验证必须在非 pytest 流程中进行，并自行承担写入风险。
++    """
+ 
+-    if not _under_pytest() or os.environ.get(ALLOW_REAL_DB_ENV) == "1":
+-        return
+-    if is_real_db_path(path):
++    if _under_pytest() and is_real_db_path(path):
+         raise DatabaseConfigurationError(
+             "测试进程禁止连接真实数据库 data/paperproof.db；"
+-            "请显式传入临时数据库路径（确需人工验证时设置 "
+-            f"{ALLOW_REAL_DB_ENV}=1）"
++            "请显式传入临时数据库路径。人工验证请在非 pytest 进程中执行。"
+         )
+ 
+ 
++def _guard_real_db(path: Path | str) -> None:
++    guard_real_db(path)
++
++
+ 
+ class DatabaseError(Exception):
+     """数据库层统一错误基类。"""
+@@ -335,6 +335,7 @@ def backup_database(
+     """在线备份；默认落 ``config.BACKUPS_DIR``，文件名含 UTC 时间与版本。"""
+ 
+     source = Path(db_path) if db_path is not None else config.DB_PATH
++    guard_real_db(source)
+     if not source.exists():
+         raise DatabaseError(f"数据库不存在，无法备份：{source}")
+ 
+diff --git a/docs/decisions/ADR-013-phase2-p0-docx-and-reference-list-sync.md b/docs/decisions/ADR-013-phase2-p0-docx-and-reference-list-sync.md
+index 6bab2f1..3c3523b 100644
+--- a/docs/decisions/ADR-013-phase2-p0-docx-and-reference-list-sync.md
++++ b/docs/decisions/ADR-013-phase2-p0-docx-and-reference-list-sync.md
+@@ -72,10 +72,11 @@
+ 已实施的双重/三层拦截：
+ 
+ 1. **测试工具层**：`tests/conftest.py` 的 `_isolate_runtime_paths` 自动把 `config.DB_PATH` 与 `config.UPLOADS_DIR` 指向 `tmp_path`；所有服务测试仍显式传 `db_path`。
+-2. **数据库工厂层**：`database/db.py::connect` 在测试进程（存在 `PYTEST_CURRENT_TEST`）中拒绝连接 `config.REAL_DB_PATH`，除非显式设置 `PAPERPROOF_ALLOW_REAL_DB=1`。
+-3. **CLI 层**：`scripts/init_db.py::main` 在测试进程中拒绝对真实库执行初始化/迁移，除非显式 `--db` 或设置上述环境变量。
++2. **数据库工厂层**：`database/db.py::connect` / `guard_real_db` 在测试进程（存在 `PYTEST_CURRENT_TEST`）中**无条件**拒绝连接 `config.REAL_DB_PATH`；环境变量不可绕过。
++3. **初始化/迁移层**：`scripts/init_db.py::initialize` 与 `main` 同样无条件拒绝真实库；人工真实库验证只能在非 pytest 进程中执行，并自行承担写入风险。
++4. **CLI 层**：`scripts/init_db.py::main` 在测试进程中拒绝对真实库执行初始化/迁移。
+ 
+-对应测试：`tests/test_real_db_guard.py`（用临时路径扮演“真实库”，不打开真实库文件）。
++对应测试：`tests/test_real_db_guard.py`（用临时路径扮演“真实库”，不打开真实库文件；包含“设置旧绕过变量仍拒绝”与“非 pytest 进程保留合法连接”两类用例）。
+ 
+ ## 6. TEST_PLAN 同步更新
+ 
+diff --git a/docs/decisions/ADR-014-phase2-p1-citation-sync.md b/docs/decisions/ADR-014-phase2-p1-citation-sync.md
+index 71e0579..a34ff0c 100644
+--- a/docs/decisions/ADR-014-phase2-p1-citation-sync.md
++++ b/docs/decisions/ADR-014-phase2-p1-citation-sync.md
+@@ -66,9 +66,9 @@
+ 
+ | # | 冲突/空白 | 处理 | 状态 |
+ |---|---|---|---|
+-| C1 | 任务第 9 条“参考文献新增后旧状态失效” vs PDR 10.2“末尾追加保持原值” | 遵循 PDR：追加保持状态，仅刷新诊断 | **待确认**（需用户批准才改状态语义） |
+-| C2 | `[2024]` 是否导致 `not_synced` | 只记 `ambiguous_year_like` 诊断，不单独降级 | **待确认** |
+-| C3 | 未被引用文献是否影响状态 | 独立诊断，不影响状态 | **待确认** |
++| C1 | 任务第 9 条“参考文献新增后旧状态失效” vs PDR 10.2“末尾追加保持原值” | 遵循 PDR：追加保持状态，仅刷新诊断（ADR-015 F 冻结） | **已决定** |
++| C2 | `[2024]` 是否导致 `not_synced` | 只记 `ambiguous_year_like` 诊断，不单独降级（ADR-015 B 冻结） | **已决定** |
++| C3 | 未被引用文献是否影响状态 | 独立诊断，不影响状态；方案 C 只进候选（ADR-015 C） | **已决定**（转正口径待定） |
+ | C4 | TEST_PLAN 原无引用提取组 | 新增 3.2 组并如实标注本轮状态 | 已更新 |
+ | C5 | Schema 无引用诊断字段 | 迁移 2302 增两列 | 已实施 |
+ | C6 | 上传后新行 unknown vs 解析完成可 synced | 同一事务内先插入再检查，写最终结果 | 已实施 |
+diff --git a/docs/decisions/ADR-015-phase2-semantic-freeze.md b/docs/decisions/ADR-015-phase2-semantic-freeze.md
+index c9df98b..1258fb5 100644
+--- a/docs/decisions/ADR-015-phase2-semantic-freeze.md
++++ b/docs/decisions/ADR-015-phase2-semantic-freeze.md
+@@ -49,13 +49,26 @@ PDR 5.6 只定义 `uncited_reference` 的生成条件与排除范围，**未规
+ 结论：5 处均为“实现语义变化”，无一处仅靠改断言且缺少替代保护；未发现掩盖回归。
+ 
+ ## 5. 测试与文档状态
+-
+ - 已实现 / 已测试通过：A、B、C（方案 C：候选列表、不写 findings、页面“覆盖不足，无法断言”）、D、E、F、G。
+ - 待定：覆盖恢复后候选是否转为正式 finding；编号异常时未引用候选的最终口径。均因 PDR 无依据，不自行补规则。
+ - 未测试：真实 2.2 历史库迁移兼容性、真实学校模板大样本、多进程并发压测、报告层。
+ - 本轮不进入 O10；不改变阶段一 B 的 `CONDITIONALLY PASSED — O10 PENDING`。
+ 
+-## 6. 风险
++## 6. 2026-12-16 补充修正（候选提交审阅）
++
++| 项 | 结论 | 实现/证据 |
++|---|---|---|
++| 真实库保护 | 原实现可被 `PAPERPROOF_ALLOW_REAL_DB=1` 在 pytest 中绕过，问题真实存在；已改为 pytest 无条件拒绝，连接/初始化/迁移/CLI 全覆盖；非 pytest 保留合法连接 | `database/db.py::guard_real_db`、`scripts/init_db.py::initialize/main`；`tests/test_real_db_guard.py` 5 项 |
++| 零可识别引用 | 原 `uncited_conclusive = coverage_ok and not numbering_issues` 会在作者—年份/上标等零引用文档中误判“确定未被引用”；已分五档，仅 `confirmed` 具备 finding 依据 | `sync_service._uncited_status`；`tests/test_citation_sync.py`、`test_app_sync_page.py` |
++| 表格覆盖 | 原 `entry_count=0` 会跳过“仅有未支持内容”的表格；已增加 `has_content`，真空表格不降级、有内容但未完整解析必须计为信息不足 | `parsers/docx_parser.py::_table_rows/_build_coverage`、`sync_service._citation_coverage_ok`；`tests/test_docx_coverage.py` |
++| 表格相邻单元格 | 原按文本去重会误删两个独立但同文的单元格；已改为按底层 `w:tc` 身份判断合并 | 同上；`test_adjacent_identical_cells_are_not_deduplicated`、`test_merged_cells_are_deduplicated_by_structure` |
++| `CONTENT_LIMIT_BYTES` | 原按字符数计，与“字节”不符；已按 UTF-8 实际字节计，2 MB 数值不变 | `docx_parser._utf8_len`；中/英/混排 3 项测试 |
++| stale 诊断 | 原 stale 缺 coverage，页面会误走“覆盖不足”；已保留 `previous_counts`/`previous_coverage`，页面区分“诊断过期/覆盖不足/解析失败” | `sync_service.mark_citation_not_synced`、`ui/views.py`；服务与 AppTest 各 1 项 |
++| 补充材料角色 | 原上传 `supplement` 也会调用 `demote_current_main`，会错误降级主文档；已限定 `role='main'`，补充材料 `is_current=0` | `services/paper_service.py`、`repositories/document_repo.py`；`test_supplement_upload_does_not_demote_current_main` |
++| 逐条 uncited | 原按全篇汇总，无法说明某条文献为何是候选/确定；已按每条文献输出五维与结论，仅 `confirmed_uncited` 具备 finding 依据 | `parsers/citation_parser.py::assess_uncited_references`、`sync_service`；`test_citation_sync.py` 6 项 + 页面 1 项 |
++| 真实库探测/备份 | 原 `backup_database`、`_existing_version` 未受守卫；已补 `guard_real_db`，pytest 下四动作均拒绝 | `database/db.py`、`scripts/init_db.py`；`test_real_db_guard.py` 7 项 |
++
++## 7. 风险
+ 
+ - 真实 2.2 历史库迁移兼容性**仍未验证**。
+ - 编号为空的 `unknown` 分支在数据库触发器/唯一索引下通常不可达，目前仅由纯判定函数与防御代码覆盖。
+diff --git a/docs/revisions/PaperProof_2.3_PDR_Addendum_01.md b/docs/revisions/PaperProof_2.3_PDR_Addendum_01.md
+index 47b675c..d69517d 100644
+--- a/docs/revisions/PaperProof_2.3_PDR_Addendum_01.md
++++ b/docs/revisions/PaperProof_2.3_PDR_Addendum_01.md
+@@ -11,7 +11,7 @@
+ 
+ | 编号 | 影响 PDR 位置 | 原始要点 | 增量要求 | 原因 | 影响范围 | 验证状态 |
+ |---|---|---|---|---|---|---|
+-| R1 | 7.2 技术选型（L647）、17.1（L1659）、20.3（L1822） | 目标 Python 3.11 | 以 **Python 3.11.9** 为本机基线，项目环境为 `d:\PaperProof\.venv`，依赖只装 venv | 3.14 与 Streamlit/python-docx 兼容性未验证；3.14 移除 `sqlite3.version` | 依赖锁定、所有验证命令、启动说明 | 已验证 |
++| R1 | 7.2 技术选型（L647）、17.1（L1659）、20.3（L1822） | 目标 Python 3.11 | 以 **Python 3.11.9** 为本机基线，项目环境为 `<PROJECT_ROOT>/.venv`，依赖只装 venv | 3.14 与 Streamlit/python-docx 兼容性未验证；3.14 移除 `sqlite3.version` | 依赖锁定、所有验证命令、启动说明 | 已验证 |
+ | R2 | 17.1（L1659）、20.3（L1822–L1824） | 依赖必须实际安装后再精确锁定 | `requirements.txt` 只写实际安装并导入验证过的精确版本 | 避免写入未安装版本号 | 依赖清单 | 见 A3 结果 |
+ | R3 | 8.1 通用规则（L750–L756） | 未规定数据库文件具体路径 | 默认 `data/paperproof.db`，由 `config.py` 基于项目根解析，不依赖 cwd | 避免 cwd 变化导致库文件落到别处 | 建库、备份、报告快照、审计归档 | 已验证（目录与路径解析） |
+ | R4 | 7.3 推荐代码目录（L657–L727） | 无 `storage/backups/`、`docs/`，无 `data/paperproof.db` 落点 | 增补 `storage/backups/`、`docs/decisions/`、`docs/revisions/`、`database/migrations/`、`data/paperproof.db` | 备份与决策留痕需要固定落点 | 目录结构 | 已验证（目录已建） |
+@@ -285,7 +285,7 @@
+ - 强杀 20/20 原子：COMMIT 前 7/7 为 0 行；COMMIT 执行中 6/6 为 0 行且子进程均未打印 `COMMITTED`（说明确实在 COMMIT 未返回时被杀），WAL 残留 2.1–2.5 MB 由下次打开恢复为未提交状态；COMMIT 成功后 7/7 为 20,000 行（子进程测得的 COMMIT 耗时 5.9–9.6 ms）。每轮均 `integrity_check=ok`、`foreign_key_check` 空、`renumber_guard=0`。**未预设“COMMIT 期间强杀一定提交或一定回滚”，以上均为实测状态。**
+ - 进程强杀 ≠ 断电：`TerminateProcess` 不丢失操作系统已接收的写入，因此本结果不能外推到断电/掉电场景（未测试）。
+ 
+-**原始结果文件**：`C:\Users\Lenovo\AppData\Local\Temp\o10\results\`（`s1_*`、`s2_*`、`s2n_*`、`mp_*`、`rn_*`、`kill_50000.json`；临时目录，未纳入版本库）。
++**原始结果文件**：`<LOCAL_TEMP>/o10/results/`（`s1_*`、`s2_*`、`s2n_*`、`mp_*`、`rn_*`、`kill_50000.json`；临时目录，未纳入版本库）。
+ 
+ **批准状态：已执行。S7 并发追加依赖阶段二接口，未执行；真实 2.2 库仍未验证。**
+ 
+@@ -342,9 +342,9 @@
+ 
+ | # | 内容 | 处理 | 状态 |
+ |---|---|---|---|
+-| C12 | 任务要求“参考文献新增后旧状态失效” vs PDR“末尾追加保持原值” | 遵循 PDR：保持状态、刷新诊断 | **待确认** |
+-| C13 | `[2024]` 是否导致 `not_synced` | 只记年份诊断，不单独降级 | **待确认** |
+-| C14 | 未被引用文献是否影响 `citation_sync` | 独立诊断，不影响状态 | **待确认** |
++| C12 | 任务要求“参考文献新增后旧状态失效” vs PDR“末尾追加保持原值” | 遵循 PDR：保持状态、刷新诊断（ADR-015 F 已冻结） | **已决定** |
++| C13 | `[2024]` 是否导致 `not_synced` | 只记年份诊断，不单独降级（ADR-015 B 已冻结） | **已决定** |
++| C14 | 未被引用文献是否影响 `citation_sync` | 独立诊断，不影响状态；方案 C 只进候选（ADR-015 C） | **已决定**（转正口径待定） |
+ | C15 | 系统编号不连续判 `not_synced` 还是 `unknown` | 明确不连续 → `not_synced`；空/重复等不可靠信息 → `unknown`；不重排（2026-12-15 已定，见 R23） | **已决定** |
+ | C16 | 报告与 findings 流水线 | 本轮未实现，报告要求标“依赖其他模块/未执行” | 未执行 |
+ 
+@@ -374,6 +374,16 @@
+ | R26 | 10.2 | 末尾追加快路径 | 追加后复查唯一性/连续性、执行新文献引用检查、重算 `reference_list_sync`；不得修改 `citation_sync` | 已实现、已测试通过 |
+ | R27 | 5.6、10.2 | 区分“没有发现引用”与“无法确认” | 零引用判 `synced` 但必须显示“未检测到可识别引用、不代表没有引用”；覆盖不足 → `unknown` | 已实现、已测试通过 |
+ | R28 | 5.6（L391） | `uncited_reference` 为正式 finding，未规定覆盖不足时处置 | **方案 C（已批准）**：触发条件 = 正文引用覆盖不足（文本框/脚注/未完整表格/截断/段落未纳入）。此时只进候选列表（`detail.uncited_references`，`uncited_conclusive=false`），**不写 findings 表**、不参与项目状态、不改变 `citation_sync`；页面标题用“可能未被正文引用的系统文献（结果不确定）”，必须出现“覆盖不足，无法断言”，不得用确定性表述。覆盖恢复后可恢复为诊断；**是否转为正式 finding、何时入表，PDR 无依据 → 待定**。编号异常时同属信息不可靠，暂不作确定结论（口径待定） | 已实现、已测试通过；转正口径待定 |
++| R29 | 7.4、8.2 | 测试必须使用隔离数据 | pytest 进程**无条件**拒绝真实库；环境变量不可绕过；连接、初始化/迁移、CLI 三处均拦截；人工验证仅限非 pytest 流程 | 已实现、已测试通过 |
++| R30 | 5.6（L391） | 未引用 finding 不得因能力不足误判 | `uncited_status` 分档：`confirmed`（覆盖充分+编号可靠+无硬错误+至少一条数字引用）/ `no_recognizable_citations`（零可识别引用）/ `citation_parse_uncertain` / `coverage_insufficient` / `numbering_unreliable`；仅 `confirmed` 具备正式 finding 依据，其余只进候选；不改变 `citation_sync` | 已实现、已测试通过 |
++| R31 | 5.1、10.5 覆盖 | 表格可能含引用 | 表格块新增 `has_content`：真正空表格不影响覆盖；有文本或有未支持结构的表格未完整解析时必须计入覆盖不足；表格内引用按正文/参考文献范围分别扫描或排除 | 已实现、已测试通过 |
++| R32 | 8.4 | `content_text` 上限 2 MB | 单位明确为 **UTF-8 字节**；按 `len(text.encode("utf-8"))` 计，不再用字符数；数值 2 MB 不变 | 已实现、已测试通过 |
++| R33 | 5.1 表格解析 | 合并单元格去重 | 仅当相邻单元格共享同一底层 `w:tc` 时去重；内容相同的独立单元格分别保留；不制造重复引用记录 | 已实现、已测试通过 |
++| R34 | 9.2、10.2 | 重排后旧诊断失效 | stale 诊断保留 `previous_counts`/`previous_coverage`；页面明确“诊断已过期”，不得误显示为覆盖不足或解析失败 | 已实现、已测试通过 |
++| R35 | 5.7、8.2 角色 | 补充材料上传 | `role='supplement'` 不降级当前主文档、`is_current=0`；只有 `role='main'` 才切换当前主文档 | 已实现、已测试通过 |
++| R36 | 8.2（L801/L821/L828） | `role` / `is_current` 定义；部分唯一索引仅约束 `role='main'` | **补充材料隔离口径（已确认）**：supplement 上传成功、失败、解析失败、重复上传、替换均不得改变当前 main 的 `is_current`、`document_id`、参考文献关联、两状态与版本历史；main 替换在单个 `write_transaction` 内完成“降级旧 main + 插入新 main + 同步”，任一失败整体回滚。supplement 与 main 的关联当前仅通过同 `project_id` + `role` 表达，**不新增字段/表**；PDR 未定义 supplement 的删除入口与文献归属，**待定** | 已实现、已测试通过（删除入口不存在，未验证） |
++| R37 | 5.6（L391） | `uncited_reference` 逐条判定 | 以**每条有效非空文献**为单位，记录五维：正文覆盖、引用语法识别覆盖、编号可靠性、映射完整性、例外（未支持格式/用户说明/覆盖不足）。结论：`cited` / `confirmed_uncited` / `explained_exempt` / 各类 `candidate_*`。仅 `confirmed_uncited` 具备正式 finding 依据；其余只进候选，**方案 C 不变**。用户说明的存储/查询尚未实现，当前仅纯函数支持 `explained_reference_ids`，服务层传空集合 | 已实现、已测试通过；用户说明集成待定 |
++| R38 | 7.4、8.2 | 测试隔离 | pytest 下真实库保护对**连接、初始化、迁移、探测（`_existing_version`）、备份、CLI** 全部无条件生效；环境变量不可绕过；非 pytest 保留合法连接 | 已实现、已测试通过 |
+ 
+ ### 9.1 待澄清
+ 
+diff --git a/parsers/citation_parser.py b/parsers/citation_parser.py
+index b9c2c43..1f5e7a0 100644
+--- a/parsers/citation_parser.py
++++ b/parsers/citation_parser.py
+@@ -43,6 +43,23 @@ UNSUPPORTED_NOTES = (
+     "非方括号或非数字内容不会被当作引用；如论文使用其他格式，请人工确认",
+ )
+ 
++UNSUPPORTED_SIGNAL_LABELS = {
++    "superscript_number": "上标数字",
++    "author_year_like": "疑似作者—年份",
++}
++
++UNCITED_CONCLUSION_LABELS = {
++    "cited": "已被正文引用",
++    "confirmed_uncited": "确定未被正文引用",
++    "explained_exempt": "学生已说明用途，不生成",
++    "candidate_body_coverage": "正文覆盖不足，候选",
++    "candidate_numbering": "编号不可靠，候选",
++    "candidate_mapping": "存在无法映射引用，候选",
++    "candidate_unsupported_format": "存在未支持引用格式，候选",
++    "candidate_no_recognizable_citation": "无可识别数字引用，候选",
++    "candidate_parse_uncertain": "引用解析不确定，候选",
++}
++
+ 
+ def parse_citations(
+     para_map: list[dict],
+@@ -361,6 +378,7 @@ def resolve_citations(
+         "uncited_references": uncited,
+         "occurrence_count": len(resolved),
+         "distinct_reference_count": len({int(item["ref_number"]) for item in resolved}),
++        "matched_numbers": sorted(matched_numbers),
+         "matched_occurrence_count": sum(
+             1 for item in resolved if item["resolve_status"] == "matched"
+         ),
+@@ -369,6 +387,67 @@ def resolve_citations(
+     }
+ 
+ 
++def assess_uncited_references(
++    active_rows: list[dict],
++    matched_numbers: set[int],
++    *,
++    body_coverage: bool,
++    syntax_status: str,
++    numbering_ok: bool,
++    mapping_complete: bool,
++    unsupported_format_count: int,
++    explained_reference_ids: set[int] | None = None,
++) -> list[dict]:
++    """以**每条文献**为单位判定 uncited；只有 ``confirmed_uncited`` 具备 finding 依据。"""
++
++    explained = explained_reference_ids or set()
++    assessments: list[dict] = []
++    for row in active_rows:
++        seq = row.get("seq_no")
++        if seq is None or not _row_text(row):
++            continue
++        seq = int(seq)
++        reference_id = row.get("reference_id")
++        if seq in matched_numbers:
++            conclusion = "cited"
++        elif reference_id in explained:
++            conclusion = "explained_exempt"
++        elif not body_coverage:
++            conclusion = "candidate_body_coverage"
++        elif not numbering_ok:
++            conclusion = "candidate_numbering"
++        elif not mapping_complete:
++            conclusion = "candidate_mapping"
++        elif unsupported_format_count > 0:
++            conclusion = "candidate_unsupported_format"
++        elif syntax_status == "no_recognizable":
++            conclusion = "candidate_no_recognizable_citation"
++        elif syntax_status == "parse_uncertain":
++            conclusion = "candidate_parse_uncertain"
++        else:
++            conclusion = "confirmed_uncited"
++
++        assessments.append(
++            {
++                "reference_id": reference_id,
++                "seq_no": seq,
++                "text": _row_text(row),
++                "conclusion": conclusion,
++                "conclusion_label": UNCITED_CONCLUSION_LABELS[conclusion],
++                "finding_eligible": conclusion == "confirmed_uncited",
++                "dimensions": {
++                    "body_coverage": "sufficient" if body_coverage else "insufficient",
++                    "syntax_coverage": syntax_status,
++                    "numbering": "reliable" if numbering_ok else "unreliable",
++                    "mapping": "complete" if mapping_complete else "incomplete",
++                    "unsupported_format_count": unsupported_format_count,
++                    "explained": reference_id in explained,
++                },
++            }
++        )
++    return assessments
++
++
+ def _resolved(occurrence: dict, reference_id: int | None, status: str) -> dict:
+     return {
+         **occurrence,
+diff --git a/parsers/docx_parser.py b/parsers/docx_parser.py
+index a30c3a9..a10636a 100644
+--- a/parsers/docx_parser.py
++++ b/parsers/docx_parser.py
+@@ -21,11 +21,12 @@ from docx.oxml.ns import qn
+ 
+ from parsers import reference_parser
+ 
+-#: ``content_text`` 上限 2 MB；超限截断并标记（PDR 8.4）。
++#: ``content_text`` 上限 2 MB（**UTF-8 字节**）；超限截断并标记（PDR 8.4）。
+ CONTENT_LIMIT_BYTES = 2 * 1024 * 1024
+ 
+ _HEADING_STYLE = re.compile(r"^(?:Heading|标题)\s*(\d+)", re.IGNORECASE)
+ _ABSTRACT_PREFIX = re.compile(r"^(?:摘\s*要|abstract)\s*[：:]?\s*", re.IGNORECASE)
++_AUTHOR_YEAR_LIKE = re.compile(r"[（(][^（）()]{1,30}?(?:19|20)\d{2}[a-z]?[）)]")
+ 
+ #: PDR 5.1 冻结的 python-docx 技术边界（写入覆盖声明与界面提示）。
+ PYTHON_DOCX_BOUNDARIES: tuple[str, ...] = (
+@@ -79,6 +80,7 @@ def _parse_document(document) -> dict:
+     content_parts: list[str] = []
+     table_blocks: list[dict] = []
+     offset = 0
++    content_bytes = 0
+     truncated = False
+     section_title: str | None = None
+ 
+@@ -91,9 +93,11 @@ def _parse_document(document) -> dict:
+         has_textbox: bool,
+         has_math: bool,
+         has_footnote: bool,
++        has_superscript_number: bool,
++        has_author_year_like: bool,
+         source: str,
+     ) -> None:
+-        nonlocal offset, truncated, section_title
++        nonlocal offset, content_bytes, truncated, section_title
+ 
+         if is_heading:
+             section_title = text or section_title
+@@ -111,14 +115,17 @@ def _parse_document(document) -> dict:
+         char_start: int | None = None
+         char_end: int | None = None
+         if not truncated:
+-            projected = (offset + 1 if content_parts else 0) + len(text)
+-            if projected > CONTENT_LIMIT_BYTES:
++            # CONTENT_LIMIT_BYTES 是 UTF-8 字节上限，不能用字符数 len(text) 估算。
++            separator_bytes = 1 if content_parts else 0
++            projected_bytes = content_bytes + separator_bytes + _utf8_len(text)
++            if projected_bytes > CONTENT_LIMIT_BYTES:
+                 truncated = True
+             else:
+                 char_start = offset + 1 if content_parts else 0
+                 char_end = char_start + len(text)
+                 content_parts.append(text)
+                 offset = char_end
++                content_bytes = projected_bytes
+                 included = True
+ 
+         para_map.append(
+@@ -134,6 +141,8 @@ def _parse_document(document) -> dict:
+                 "has_textbox": has_textbox,
+                 "has_math": has_math,
+                 "has_footnote": has_footnote,
++                "has_superscript_number": has_superscript_number,
++                "has_author_year_like": has_author_year_like,
+                 "included_in_content": included,
+                 "source": source,
+             }
+@@ -159,12 +168,14 @@ def _parse_document(document) -> dict:
+                     paragraph._p.findall(".//" + qn("w:footnoteReference"))
+                     or paragraph._p.findall(".//" + qn("w:endnoteReference"))
+                 ),
++                has_superscript_number=_has_superscript_number(paragraph),
++                has_author_year_like=bool(_AUTHOR_YEAR_LIKE.search(text)),
+                 source="paragraph",
+             )
+             continue
+ 
+         table = block["table"]
+-        rows, fully_parsed, unsupported = _table_rows(table)
++        rows, fully_parsed, unsupported, has_content = _table_rows(table)
+         first_index = len(para_map)
+         for row in rows:
+             _add_text_block(
+@@ -175,6 +186,8 @@ def _parse_document(document) -> dict:
+                 has_textbox=row["has_textbox"],
+                 has_math=row["has_math"],
+                 has_footnote=row["has_footnote"],
++                has_superscript_number=False,
++                has_author_year_like=bool(_AUTHOR_YEAR_LIKE.search(row["text"])),
+                 source="table",
+             )
+         table_blocks.append(
+@@ -182,13 +195,18 @@ def _parse_document(document) -> dict:
+                 "first_index": first_index,
+                 "entry_count": len(para_map) - first_index,
+                 "fully_parsed": fully_parsed,
++                "has_content": has_content,
+                 "unsupported": unsupported,
+             }
+         )
+ 
+     content_text = "\n".join(content_parts)
+-    if truncated:
+-        content_text = content_text[:CONTENT_LIMIT_BYTES]
++    # 只有整段纳入的段落才会被追加，且已按 UTF-8 字节数受控；此处不再按字符截断。
++    if truncated and len(content_text.encode("utf-8")) > CONTENT_LIMIT_BYTES:
++        # 防御：理论上不可达；若发生，按字节边界安全裁剪并保留截断标记。
++        content_text = content_text.encode("utf-8")[:CONTENT_LIMIT_BYTES].decode(
++            "utf-8", errors="ignore"
++        )
+ 
+     reference_section = reference_parser.detect_reference_section(para_map)
+     entries: list[dict] = []
+@@ -225,6 +243,23 @@ def _parse_document(document) -> dict:
+     }
+ 
+ 
++def _utf8_len(text: str) -> int:
++    return len(text.encode("utf-8"))
++
++
++def _has_superscript_number(paragraph) -> bool:
++    """检测上标数字（不支持映射，仅作为“识别能力不足”信号）。"""
++
++    try:
++        for run in paragraph.runs:
++            superscript = run.font.superscript
++            if superscript and re.search(r"\d", run.text or ""):
++                return True
++    except Exception:  # noqa: BLE001 - 字体属性异常不应中断解析
++        return False
++    return False
++
++
+ def _style_name(paragraph) -> str | None:
+     try:
+         return paragraph.style.name if paragraph.style is not None else None
+@@ -271,52 +306,62 @@ def _body_blocks(document) -> list[dict]:
+     return blocks
+ 
+ 
+-def _table_rows(table) -> tuple[list[dict], bool, list[str]]:
+-    """读取表格行文本，并判定是否**完整解析**。
++def _table_rows(table) -> tuple[list[dict], bool, list[str], bool]:
++    """读取表格行文本，并判定是否**完整解析**与是否**确有内容**。
+ 
+     - 完整解析：所有单元格文本均可读取，且不含嵌套表格、文本框、OMML 公式、脚注引用。
+     - 不完整解析：存在上述结构，内容可能缺失，必须写入覆盖声明。
++    - 有内容：任一单元格有文本，或存在未支持结构（即使读不出文本）；
++      只有真正空表格才返回 ``has_content=False``。
+     """
+ 
+     rows: list[dict] = []
+     unsupported: list[str] = []
+     fully_parsed = True
++    has_content = False
+ 
+     for row in table.rows:
+         cell_texts: list[str] = []
+         row_has_textbox = row_has_math = row_has_footnote = False
++        previous_element = None
+         for cell in row.cells:
+             element = cell._tc
++            # 横向合并单元格会返回同一个底层元素；只有同一元素才视为重复，
++            # 两个内容相同的独立单元格必须各自保留。
++            if element is previous_element:
++                continue
++            previous_element = element
+             cell_find = element.findall
+             if cell_find(".//" + qn("w:txbxContent")):
+                 row_has_textbox = True
+                 _note_unsupported(unsupported, "单元格内含文本框")
++                has_content = True
+             if cell_find(".//" + qn("m:oMath")) or cell_find(".//" + qn("m:oMathPara")):
+                 row_has_math = True
+                 _note_unsupported(unsupported, "单元格内含 OMML 公式")
++                has_content = True
+             if cell_find(".//" + qn("w:footnoteReference")) or cell_find(
+                 ".//" + qn("w:endnoteReference")
+             ):
+                 row_has_footnote = True
+                 _note_unsupported(unsupported, "单元格内含脚注/尾注引用")
++                has_content = True
+             try:
+                 if len(cell.tables) > 0:
+                     _note_unsupported(unsupported, "单元格内含嵌套表格")
++                    has_content = True
+             except Exception:  # noqa: BLE001 - 结构异常按未完整解析处理
+                 _note_unsupported(unsupported, "单元格结构无法读取")
++                has_content = True
+             text = " ".join((cell.text or "").split())
+             if text:
++                has_content = True
+                 cell_texts.append(text)
+ 
+-        # 横向合并单元格会重复返回同一文本，合并相邻重复项。
+-        deduped: list[str] = []
+-        for text in cell_texts:
+-            if not deduped or deduped[-1] != text:
+-                deduped.append(text)
+-        if deduped:
++        if cell_texts:
+             rows.append(
+                 {
+-                    "text": " ".join(deduped),
++                    "text": " ".join(cell_texts),
+                     "has_textbox": row_has_textbox,
+                     "has_math": row_has_math,
+                     "has_footnote": row_has_footnote,
+@@ -325,7 +370,7 @@ def _table_rows(table) -> tuple[list[dict], bool, list[str]]:
+ 
+     if unsupported:
+         fully_parsed = False
+-    return rows, fully_parsed, unsupported
++    return rows, fully_parsed, unsupported, has_content
+ 
+ 
+ def _note_unsupported(bucket: list[str], message: str) -> None:
+@@ -443,7 +488,7 @@ def _build_coverage(
+                 section_affecting.append(f"{label} {index} 含脚注/尾注引用")
+ 
+         for table in table_blocks:
+-            if table["entry_count"] == 0:
++            if not table.get("has_content", table["entry_count"] > 0):
+                 continue
+             if not (start <= table["first_index"] < end):
+                 continue
+diff --git a/repositories/document_repo.py b/repositories/document_repo.py
+index c9e1fff..8dcb85d 100644
+--- a/repositories/document_repo.py
++++ b/repositories/document_repo.py
+@@ -78,7 +78,7 @@ def insert_document(
+                file_size, sha256, parse_status, parse_message, content_text,
+                outline_json, para_map_json, title_extracted, abstract_extracted,
+                scan_coverage_json, is_current)
+-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
++           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+         (
+             project_id,
+             role,
+@@ -96,6 +96,7 @@ def insert_document(
+             title_extracted,
+             abstract_extracted,
+             scan_coverage_json,
++            1 if role == "main" else 0,
+         ),
+     )
+     return int(cursor.lastrowid)
+diff --git a/scripts/init_db.py b/scripts/init_db.py
+index dd79db5..f880f5d 100644
+--- a/scripts/init_db.py
++++ b/scripts/init_db.py
+@@ -100,6 +100,7 @@ P22_QUERY_STATUSES = {"success", "error", "timeout", "rate_limited", "invalid_re
+ 
+ 
+ def _existing_version(path: Path) -> int:
++    db.guard_real_db(path)
+     conn = sqlite3.connect(str(path), isolation_level=None)
+     try:
+         return int(conn.execute("PRAGMA user_version").fetchone()[0])
+@@ -249,6 +250,7 @@ def _verify(conn: sqlite3.Connection) -> list[str]:
+ 
+ 
+ def initialize(target: Path, *, check_only: bool = False) -> int:
++    db.guard_real_db(target)
+     existed = target.exists()
+ 
+     if check_only:
+@@ -373,13 +375,11 @@ def main(argv: list[str] | None = None) -> int:
+     target = Path(args.db) if args.db is not None else config.DB_PATH
+     if (
+         os.environ.get("PYTEST_CURRENT_TEST")
+-        and os.environ.get(db.ALLOW_REAL_DB_ENV) != "1"
+         and db.is_real_db_path(target)
+     ):
+         print(
+             "[REFUSED] 测试进程禁止对真实数据库执行初始化/迁移；"
+-            "请显式 --db 指定临时路径（确需人工验证时设置 "
+-            f"{db.ALLOW_REAL_DB_ENV}=1）"
++            "请显式 --db 指定临时路径。人工验证请在非 pytest 进程中执行。"
+         )
+         return 2
+     return initialize(target, check_only=args.check_only)
+diff --git a/services/paper_service.py b/services/paper_service.py
+index 975418b..08879af 100644
+--- a/services/paper_service.py
++++ b/services/paper_service.py
+@@ -104,7 +104,9 @@ def ingest_docx(
+                 "解析期间当前文档版本已变化，已中止保存；请重新解析最新版本"
+             )
+ 
+-        document_repo.demote_current_main(conn, project_id)
++        # 只有主文档才参与“当前主文档”切换；补充材料不得降级现有主文档。
++        if role == "main":
++            document_repo.demote_current_main(conn, project_id)
+         document_id = document_repo.insert_document(
+             conn,
+             project_id=project_id,
+diff --git a/services/sync_service.py b/services/sync_service.py
+index ad82194..db757db 100644
+--- a/services/sync_service.py
++++ b/services/sync_service.py
+@@ -66,11 +66,15 @@ def mark_citation_not_synced(
+     """
+ 
+     row = conn.execute(
+-        "SELECT citation_sync FROM documents WHERE id = ?", (document_id,)
++        "SELECT citation_sync, citation_sync_detail_json FROM documents WHERE id = ?",
++        (document_id,),
+     ).fetchone()
+     if row is None:
+         raise LookupError(f"文档不存在：{document_id}")
+     previous = row[0]
++    previous_detail = _load_json(row[1])
++    if not isinstance(previous_detail, dict):
++        previous_detail = {}
+     now = _utc_now()
+     stale_detail = {
+         "stale": True,
+@@ -80,6 +84,18 @@ def mark_citation_not_synced(
+         "reason_code": "status_invalidated_by_renumber",
+         "reason_label": CITATION_REASON_LABELS["status_invalidated_by_renumber"],
+         "previous_status": previous,
++        "previous_reason_code": previous_detail.get("reason_code"),
++        "previous_counts": {
++            key: previous_detail.get(key)
++            for key in (
++                "occurrence_count",
++                "distinct_reference_count",
++                "matched_occurrence_count",
++                "dangling_occurrence_count",
++                "uncited_reference_count",
++            )
++        },
++        "previous_coverage": previous_detail.get("coverage"),
+         "operation_id": operation_id,
+         "note": "参考文献编号已变化，旧的正文引用检查结果不再作为当前有效结论；需重新检查后才能更新状态。",
+     }
+@@ -193,6 +209,28 @@ def _compute_citation_detail(
+     hard_issues = [
+         issue for issue in parsed["issues"] if issue["code"] in hard_issue_codes
+     ]
++    unsupported_signals = _unsupported_signals(para_map, section_range)
++    if hard_issues:
++        syntax_status = "parse_uncertain"
++    elif parsed["occurrence_count"] == 0:
++        syntax_status = "no_recognizable"
++    else:
++        syntax_status = "sufficient"
++    matched_numbers = {
++        int(item["ref_number"])
++        for item in resolved["occurrences"]
++        if item["resolve_status"] == "matched"
++    }
++    assessments = citation_parser.assess_uncited_references(
++        active_rows,
++        matched_numbers,
++        body_coverage=coverage_ok,
++        syntax_status=syntax_status,
++        numbering_ok=not numbering_issues,
++        mapping_complete=not resolved["dangling"],
++        unsupported_format_count=len(unsupported_signals),
++    )
++    uncited_status = _uncited_status(assessments)
+ 
+     base.update(
+         coverage={
+@@ -204,6 +242,11 @@ def _compute_citation_detail(
+             "content_truncated": bool(coverage.get("content_truncated")),
+             "global_uncovered": coverage.get("global_uncovered", []),
+         },
++        syntax={
++            "status": syntax_status,
++            "supported_formats": ["方括号数字引用"],
++            "unsupported_signals": unsupported_signals,
++        },
+         numbering={
+             "valid": not numbering_issues,
+             "issues": numbering_issues,
+@@ -212,24 +255,20 @@ def _compute_citation_detail(
+         occurrences=resolved["occurrences"],
+         dangling=resolved["dangling"],
+         uncited_references=resolved["uncited_references"],
++        uncited_assessments=assessments,
+         issues=parsed["issues"],
+         occurrence_count=resolved["occurrence_count"],
+         group_count=parsed["groups"],
+         distinct_reference_count=resolved["distinct_reference_count"],
+         matched_occurrence_count=resolved["matched_occurrence_count"],
+-        distinct_matched_count=len(
+-            {
+-                int(item["ref_number"])
+-                for item in resolved["occurrences"]
+-                if item["resolve_status"] == "matched"
+-            }
+-        ),
++        distinct_matched_count=len(matched_numbers),
+         dangling_occurrence_count=resolved["dangling_occurrence_count"],
+         dangling_distinct_count=len(
+             {int(item["ref_number"]) for item in resolved["dangling"]}
+         ),
+         uncited_reference_count=resolved["uncited_reference_count"],
+-        uncited_conclusive=bool(coverage_ok and not numbering_issues),
++        uncited_status=uncited_status,
++        uncited_conclusive=uncited_status in {"confirmed", "no_uncited_references"},
+         issue_count=parsed["issue_count"],
+         ambiguous_year_like_count=parsed["ambiguous_year_like_count"],
+         hard_issue_count=len(hard_issues),
+@@ -259,6 +298,65 @@ def _compute_citation_detail(
+     return _finish_citation_detail(base)
+ 
+ 
++def _uncited_status(assessments: list[dict]) -> str:
++    """按每条文献的判定汇总 uncited 状态；只有全部 ``confirmed_uncited`` 才算确定。"""
++
++    conclusions = {
++        item["conclusion"]
++        for item in assessments
++        if item["conclusion"] != "cited"
++    }
++    if not conclusions:
++        return "no_uncited_references"
++    if "candidate_body_coverage" in conclusions:
++        return "coverage_insufficient"
++    if "candidate_numbering" in conclusions:
++        return "numbering_unreliable"
++    if "candidate_mapping" in conclusions:
++        return "mapping_uncertain"
++    if "candidate_unsupported_format" in conclusions:
++        return "unsupported_citation_formats"
++    if "candidate_no_recognizable_citation" in conclusions:
++        return "no_recognizable_citations"
++    if "candidate_parse_uncertain" in conclusions:
++        return "citation_parse_uncertain"
++    return "confirmed"
++
++
++def _unsupported_signals(
++    para_map: list[dict], section_range: list[int] | None
++) -> list[dict]:
++    """检测“可能含引用但不在支持范围”的格式信号；不据此改动 citation_sync。"""
++
++    start, end = section_range if section_range else (None, None)
++    signals: list[dict] = []
++    for paragraph in para_map:
++        index = paragraph.get("index")
++        if start is not None and start <= index < end:
++            continue
++        if paragraph.get("has_superscript_number"):
++            signals.append(
++                {
++                    "kind": "superscript_number",
++                    "label": citation_parser.UNSUPPORTED_SIGNAL_LABELS[
++                        "superscript_number"
++                    ],
++                    "paragraph_index": index,
++                }
++            )
++        if paragraph.get("has_author_year_like"):
++            signals.append(
++                {
++                    "kind": "author_year_like",
++                    "label": citation_parser.UNSUPPORTED_SIGNAL_LABELS[
++                        "author_year_like"
++                    ],
++                    "paragraph_index": index,
++                }
++            )
++    return signals
++
++
+ def _numbering_unreliable(issues: list[dict]) -> bool:
+     """只有信息不足或重复编号才视为“无法可靠建立映射”；明确不连续不是 unknown。"""
+ 
+@@ -283,6 +381,7 @@ def _citation_detail_base(document: dict, checked_at: str) -> dict:
+         "dangling_occurrence_count": 0,
+         "dangling_distinct_count": 0,
+         "uncited_reference_count": 0,
++        "uncited_status": "unknown",
+         "uncited_conclusive": False,
+         "issue_count": 0,
+         "ambiguous_year_like_count": 0,
+@@ -290,6 +389,12 @@ def _citation_detail_base(document: dict, checked_at: str) -> dict:
+         "occurrences": [],
+         "dangling": [],
+         "uncited_references": [],
++        "uncited_assessments": [],
++        "syntax": {
++            "status": "unknown",
++            "supported_formats": ["方括号数字引用"],
++            "unsupported_signals": [],
++        },
+         "issues": [],
+         "coverage": {
+             "sufficient": False,
+@@ -341,7 +446,7 @@ def _citation_coverage_ok(
+             reasons.append(f"段落 {index} 含脚注/尾注引用，未扫描")
+ 
+     for table in coverage.get("table_blocks", []):
+-        if table.get("entry_count", 0) == 0:
++        if not table.get("has_content", table.get("entry_count", 0) > 0):
+             continue
+         first = table.get("first_index")
+         if start is not None and start <= first < end:
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 72a7b65..60696e8 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -122,8 +122,14 @@ def make_docx():
+         table_after: int | None = None,
+         table_rows: int = 1,
+         table_textbox_after: int | None = None,
++        table_cells_after: int | None = None,
++        table_grid: list[list[str]] | None = None,
++        table_merged_after: int | None = None,
++        empty_table_after: int | None = None,
++        table_unsupported_only_after: int | None = None,
+         header_text: str | None = None,
+         footer_text: str | None = None,
++        superscript_after: int | None = None,
+     ) -> bytes:
+         from docx import Document
+         from docx.oxml import parse_xml
+@@ -161,6 +167,29 @@ def make_docx():
+                         f"<w:t>表格内文本框</w:t></w:r></w:p></w:txbxContent></w:r>"
+                     )
+                 )
++            if table_cells_after == index:
++                grid = table_grid or [["表格内容"]]
++                table = document.add_table(rows=len(grid), cols=len(grid[0]))
++                for row_index, values in enumerate(grid):
++                    for col_index, value in enumerate(values):
++                        table.cell(row_index, col_index).text = value
++            if table_merged_after == index:
++                table = document.add_table(rows=1, cols=2)
++                merged = table.cell(0, 0).merge(table.cell(0, 1))
++                merged.text = "合并内容"
++            if empty_table_after == index:
++                document.add_table(rows=1, cols=1)
++            if table_unsupported_only_after == index:
++                table = document.add_table(rows=1, cols=1)
++                table.cell(0, 0).paragraphs[0]._p.append(
++                    parse_xml(
++                        f'<w:r {nsdecls("w")}><w:txbxContent><w:p><w:r>'
++                        f"<w:t>仅文本框内容</w:t></w:r></w:p></w:txbxContent></w:r>"
++                    )
++                )
++            if superscript_after == index:
++                run = paragraph.add_run("1")
++                run.font.superscript = True
+         if header_text is not None:
+             document.sections[0].header.paragraphs[0].text = header_text
+         if footer_text is not None:
+diff --git a/tests/test_app_sync_page.py b/tests/test_app_sync_page.py
+index cc5b704..d26ce74 100644
+--- a/tests/test_app_sync_page.py
++++ b/tests/test_app_sync_page.py
+@@ -9,7 +9,7 @@ from streamlit.testing.v1 import AppTest
+ 
+ import config
+ from database import db
+-from services import paper_service, project_service
++from services import paper_service, project_service, reference_service
+ from ui import view_models
+ 
+ PROJECT_ROOT = Path(__file__).resolve().parents[1]
+@@ -107,7 +107,7 @@ def test_page_shows_both_states_separately_with_citation_details(
+     assert view_models.status_display(status["citation_sync"])["title"] in text
+     assert view_models.status_display(status["reference_list_sync"])["title"] in text
+     assert "引用出现 1 次，涉及 1 篇不同文献" in text
+-    assert "未被正文引用的系统文献（独立诊断）" in text
++    assert "无未被正文引用的系统文献" in text
+     assert "不判断引用是否支持观点" in text
+     assert "文献内容错误" not in text
+ 
+@@ -170,6 +170,7 @@ def test_page_shows_citation_coverage_unknown_reason(
+             ("正文 [1]。", None),
+             ("参考文献", "Heading 1"),
+             ("[1] 张三. 论文 A.", None),
++            ("[2] 李四. 论文 B.", None),
+         ],
+         textbox_at=1,
+     )
+@@ -209,5 +210,70 @@ def test_page_distinguishes_no_citation_found_from_confirmed_absence(
+ 
+     assert "未检测到可识别的方括号数字引用" in text
+     assert "不代表论文没有引用" in text
+-    assert "未被正文引用的系统文献（独立诊断）" in text
++    assert "无法确认是否未被引用（未检测到可识别引用）" in text
++    assert "可能为作者—年份、上标或其他不受支持的格式" in text
++    assert "未被正文引用的系统文献（独立诊断）" not in text
++    assert "文献内容错误" not in text
++
++
++def test_page_shows_unsupported_format_candidates(
++    db_path, upload_dir, make_docx, monkeypatch
++):
++    project_id = _ingest(
++        db_path,
++        make_docx,
++        [
++            ("论文", None),
++            ("数字引用 [1]，另见（张三，2020）。", None),
++            ("参考文献", "Heading 1"),
++            ("[1] 甲", None),
++            ("[2] 乙", None),
++        ],
++    )
++    status = _db_status(db_path, project_id)
++    assert status["citation_sync"] == "synced"
++    assert status["citation_detail"]["uncited_status"] == "unsupported_citation_formats"
++
++    at = _run_sync_page(db_path, monkeypatch)
++    text = _page_text(at)
++
++    assert "存在未支持引用格式" in text
++    assert "作者—年份、上标等未支持引用格式" in text
++    assert "仅列入候选，不写入 findings 表" in text
++    assert "文献内容错误" not in text
++
++
++def test_page_shows_stale_diagnostic_not_coverage_insufficient(
++    db_path, upload_dir, make_docx, monkeypatch
++):
++    project_id = _ingest(
++        db_path,
++        make_docx,
++        [
++            ("论文", None),
++            ("正文 [1]。", None),
++            ("参考文献", "Heading 1"),
++            ("[1] 张三. 论文 A.", None),
++            ("[2] 李四. 论文 B.", None),
++        ],
++    )
++    paper = paper_service.get_project_paper(project_id, db_path=db_path)
++    references = paper["references"]
++    reference_service.reorder_references(
++        paper["document"]["id"],
++        [references[1]["id"], references[0]["id"]],
++        "student",
++        db_path=db_path,
++    )
++
++    status = _db_status(db_path, project_id)
++    assert status["citation_sync"] == "not_synced"
++    assert status["citation_detail"]["stale"] is True
++
++    at = _run_sync_page(db_path, monkeypatch)
++    text = _page_text(at)
++
++    assert "失效前摘要（仅供参考）" in text
++    assert "诊断已过期" in text
++    assert "覆盖不足，无法断言" not in text
+     assert "文献内容错误" not in text
+diff --git a/tests/test_citation_sync.py b/tests/test_citation_sync.py
+index f32cd40..2dcda73 100644
+--- a/tests/test_citation_sync.py
++++ b/tests/test_citation_sync.py
+@@ -13,12 +13,12 @@ def _project(db_path) -> int:
+     return project_service.create_project("引用检查测试", db_path=db_path)
+ 
+ 
+-def _docx(make_docx, *, body=("正文引用 [1]。",), entries=("[1] 张三. 论文 A. 2020.",)):
++def _docx(make_docx, *, body=("正文引用 [1]。",), entries=("[1] 张三. 论文 A. 2020.",), **kwargs):
+     paragraphs = [("论文标题", None)]
+     paragraphs.extend((line, None) for line in body)
+     paragraphs.append(("参考文献", "Heading 1"))
+     paragraphs.extend((entry, None) for entry in entries)
+-    return make_docx(paragraphs)
++    return make_docx(paragraphs, **kwargs)
+ 
+ 
+ def _row(db_path, document_id) -> dict:
+@@ -250,6 +250,7 @@ def test_uncited_is_not_conclusive_when_coverage_is_insufficient(
+     detail = _row(db_path, result["document_id"])["citation_detail"]
+     assert detail["reason_code"] == "citation_coverage_insufficient"
+     assert detail["uncited_reference_count"] == 1
++    assert detail["uncited_status"] == "coverage_insufficient"
+     assert detail["uncited_conclusive"] is False
+ 
+ 
+@@ -265,6 +266,41 @@ def test_zero_citations_is_synced_with_explicit_uncertainty_note(
+     assert detail["occurrence_count"] == 0
+     assert detail["diagnostics"]["no_citations_found"] is True
+     assert "不代表论文没有引用" in detail["diagnostics"]["no_citations_note"]
++    assert detail["uncited_status"] == "no_recognizable_citations"
++    assert detail["uncited_conclusive"] is False
++
++
++def test_author_year_and_superscript_like_text_cannot_confirm_uncited(
++    db_path, upload_dir, make_docx
++):
++    project_id = _project(db_path)
++    data = _docx(
++        make_docx,
++        body=("作者—年份写法（张三，2020），以及上标样式 1。",),
++        entries=("[1] 张三. 论文 A.", "[2] 李四. 论文 B."),
++    )
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    assert result["citation_sync"] == "synced"
++
++    detail = _row(db_path, result["document_id"])["citation_detail"]
++    assert detail["occurrence_count"] == 0
++    assert detail["uncited_status"] == "unsupported_citation_formats"
++    assert detail["uncited_conclusive"] is False
++    assert detail["uncited_reference_count"] == 2
++    assert {item["kind"] for item in detail["syntax"]["unsupported_signals"]} == {
++        "author_year_like"
++    }
++
++
++def test_hard_parse_issue_makes_uncited_uncertain(db_path, upload_dir, make_docx):
++    project_id = _project(db_path)
++    data = _docx(make_docx, body=("错误区间 [5-3]。",))
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    assert result["citation_sync"] == "not_synced"
++
++    detail = _row(db_path, result["document_id"])["citation_detail"]
++    assert detail["uncited_status"] == "citation_parse_uncertain"
++    assert detail["uncited_conclusive"] is False
+ 
+ 
+ def test_soft_deleted_citation_target_is_not_synced(db_path, upload_dir, make_docx):
+@@ -337,6 +373,9 @@ def test_renumber_invalidates_citation_detail_without_touching_reference_detail(
+     assert after["citation_sync"] == "not_synced"
+     assert after["citation_detail"]["stale"] is True
+     assert after["citation_detail"]["reason_code"] == "status_invalidated_by_renumber"
++    # stale 必须保留原检查摘要与覆盖信息，供页面区分“过期”与“覆盖不足”。
++    assert after["citation_detail"]["previous_counts"]["occurrence_count"] == 1
++    assert after["citation_detail"]["previous_coverage"]["sufficient"] is True
+     # 参考文献侧诊断保持独立且仍为重算后的结果。
+     reference_detail_after = json.loads(after["reference_detail_json"])
+     assert reference_detail_after["status"] == "synced"
+@@ -376,3 +415,122 @@ def test_citation_recompute_does_not_overwrite_reference_detail(
+     after = _row(db_path, document_id)
+     assert after["reference_detail_json"] == before
+     assert after["citation_sync"] == "synced"
++
++
++def test_uncited_assessment_is_per_reference_with_numeric_citations(
++    db_path, upload_dir, make_docx
++):
++    project_id = _project(db_path)
++    data = _docx(
++        make_docx,
++        body=("[1] 只引用第一篇。",),
++        entries=("[1] 甲", "[2] 乙"),
++    )
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    detail = _row(db_path, result["document_id"])["citation_detail"]
++
++    by_seq = {item["seq_no"]: item for item in detail["uncited_assessments"]}
++    assert by_seq[1]["conclusion"] == "cited"
++    assert by_seq[2]["conclusion"] == "confirmed_uncited"
++    assert by_seq[2]["finding_eligible"] is True
++    assert detail["uncited_status"] == "confirmed"
++    assert detail["uncited_conclusive"] is True
++
++
++def test_uncited_assessment_with_numeric_and_author_year_mixed(
++    db_path, upload_dir, make_docx
++):
++    project_id = _project(db_path)
++    data = _docx(
++        make_docx,
++        body=("[1] 数字引用，另见（张三，2020）。",),
++        entries=("[1] 甲", "[2] 乙"),
++    )
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    detail = _row(db_path, result["document_id"])["citation_detail"]
++
++    by_seq = {item["seq_no"]: item for item in detail["uncited_assessments"]}
++    assert by_seq[1]["conclusion"] == "cited"
++    assert by_seq[2]["conclusion"] == "candidate_unsupported_format"
++    assert detail["uncited_status"] == "unsupported_citation_formats"
++    assert detail["status"] == "synced"
++
++
++def test_uncited_assessment_with_numeric_and_superscript_mixed(
++    db_path, upload_dir, make_docx
++):
++    project_id = _project(db_path)
++    data = _docx(
++        make_docx,
++        body=("[1] 数字引用，另有上标。",),
++        entries=("[1] 甲", "[2] 乙"),
++        superscript_after=1,
++    )
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    detail = _row(db_path, result["document_id"])["citation_detail"]
++
++    by_seq = {item["seq_no"]: item for item in detail["uncited_assessments"]}
++    assert by_seq[1]["conclusion"] == "cited"
++    assert by_seq[2]["conclusion"] == "candidate_unsupported_format"
++    assert {item["kind"] for item in detail["syntax"]["unsupported_signals"]} == {
++        "superscript_number"
++    }
++
++
++def test_same_reference_cited_by_numeric_and_author_year_has_no_uncited(
++    db_path, upload_dir, make_docx
++):
++    project_id = _project(db_path)
++    data = _docx(
++        make_docx,
++        body=("[1] 同一文献另见（张三，2020）。",),
++        entries=("[1] 甲",),
++    )
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    detail = _row(db_path, result["document_id"])["citation_detail"]
++
++    assert detail["uncited_assessments"][0]["conclusion"] == "cited"
++    assert detail["uncited_status"] == "no_uncited_references"
++    assert detail["uncited_conclusive"] is True
++
++
++def test_partially_mapped_citations_make_uncited_candidates(
++    db_path, upload_dir, make_docx
++):
++    project_id = _project(db_path)
++    data = _docx(
++        make_docx,
++        body=("[1] 与 [5]。",),
++        entries=("[1] 甲", "[2] 乙", "[3] 丙"),
++    )
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    detail = _row(db_path, result["document_id"])["citation_detail"]
++
++    by_seq = {item["seq_no"]: item for item in detail["uncited_assessments"]}
++    assert by_seq[1]["conclusion"] == "cited"
++    assert by_seq[2]["conclusion"] == "candidate_mapping"
++    assert by_seq[3]["conclusion"] == "candidate_mapping"
++    assert detail["uncited_status"] == "mapping_uncertain"
++
++
++def test_explained_reference_is_exempt_in_per_reference_assessment():
++    from parsers import citation_parser
++
++    active = [
++        {"reference_id": 1, "seq_no": 1, "raw_text": "[1] 甲"},
++        {"reference_id": 2, "seq_no": 2, "raw_text": "[2] 乙"},
++    ]
++    assessments = citation_parser.assess_uncited_references(
++        active,
++        {1},
++        body_coverage=True,
++        syntax_status="sufficient",
++        numbering_ok=True,
++        mapping_complete=True,
++        unsupported_format_count=0,
++        explained_reference_ids={2},
++    )
++    by_id = {item["reference_id"]: item for item in assessments}
++    assert by_id[1]["conclusion"] == "cited"
++    assert by_id[2]["conclusion"] == "explained_exempt"
++    assert by_id[2]["finding_eligible"] is False
+diff --git a/tests/test_docx_coverage.py b/tests/test_docx_coverage.py
+index c404399..cbab167 100644
+--- a/tests/test_docx_coverage.py
++++ b/tests/test_docx_coverage.py
+@@ -122,3 +122,132 @@ def test_section_not_found_or_empty_entries_is_insufficient(make_docx):
+     coverage = empty["scan_coverage"]
+     assert coverage["section_coverage_sufficient"] is False
+     assert any("未抽取到任何条目" in item for item in coverage["section_affecting_unsupported"])
++
++
++def test_truly_empty_table_inside_section_does_not_make_unknown(make_docx):
++    paragraphs = [("论文标题", None), ("参考文献", "Heading 1"), ("[1] 张三. 论文 A.", None)]
++    parsed = _parse(make_docx, paragraphs, empty_table_after=1)
++    coverage = parsed["scan_coverage"]
++    assert coverage["section_coverage_sufficient"] is True
++    block = coverage["table_blocks"][0]
++    assert block["has_content"] is False
++    assert block["fully_parsed"] is True
++
++
++def test_unsupported_only_table_inside_section_makes_unknown(make_docx):
++    paragraphs = [("论文标题", None), ("参考文献", "Heading 1"), ("[1] 张三. 论文 A.", None)]
++    parsed = _parse(make_docx, paragraphs, table_unsupported_only_after=1)
++    coverage = parsed["scan_coverage"]
++    assert coverage["section_coverage_sufficient"] is False
++    block = coverage["table_blocks"][0]
++    assert block["has_content"] is True
++    assert block["fully_parsed"] is False
++    assert block["entry_count"] == 0
++    assert any("表格" in item for item in coverage["section_affecting_unsupported"])
++
++
++def test_mixed_table_in_body_makes_citation_coverage_unknown(db_path, upload_dir, make_docx):
++    from services import paper_service, project_service
++
++    project_id = project_service.create_project("表格覆盖", db_path=db_path)
++    data = make_docx(
++        [
++            ("论文", None),
++            ("正文 [1]。", None),
++            ("参考文献", "Heading 1"),
++            ("[1] 张三. 论文 A.", None),
++        ],
++        table_textbox_after=1,
++    )
++    result = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    assert result["citation_sync"] == "unknown"
++    detail = result["citation_detail"]
++    assert any("表格" in reason for reason in detail["coverage"]["reasons"])
++
++
++def test_citation_inside_body_table_is_scanned(make_docx):
++    from parsers import citation_parser
++
++    parsed = _parse(
++        make_docx,
++        [("论文", None), ("正文", None), ("参考文献", "Heading 1"), ("[1] 张三.", None)],
++        table_cells_after=1,
++        table_grid=[["表格内引用 [1]"]],
++    )
++    section = parsed["reference_section"]
++    result = citation_parser.parse_citations(
++        parsed["para_map"],
++        reference_section_range=section["paragraph_range"] if section else None,
++    )
++    assert [item["ref_number"] for item in result["occurrences"]] == [1]
++    assert result["occurrences"][0]["source"] == "table"
++
++
++def test_citation_inside_reference_table_is_not_scanned_and_becomes_entry(make_docx):
++    from parsers import citation_parser
++
++    parsed = _parse(
++        make_docx,
++        [("论文", None), ("参考文献", "Heading 1")],
++        table_cells_after=1,
++        table_grid=[["[1] 表格内参考文献"]],
++    )
++    section = parsed["reference_section"]
++    assert section is not None
++    assert section["entry_count"] == 1
++    result = citation_parser.parse_citations(
++        parsed["para_map"], reference_section_range=section["paragraph_range"]
++    )
++    assert result["occurrences"] == []
++
++
++def test_adjacent_identical_cells_are_not_deduplicated(make_docx):
++    parsed = _parse(
++        make_docx,
++        [("论文", None)],
++        table_cells_after=0,
++        table_grid=[["有", "有"]],
++    )
++    row = next(p for p in parsed["para_map"] if p.get("source") == "table")
++    assert row["text"] == "有 有"
++
++
++def test_merged_cells_are_deduplicated_by_structure(make_docx):
++    parsed = _parse(make_docx, [("论文", None)], table_merged_after=0)
++    row = next(p for p in parsed["para_map"] if p.get("source") == "table")
++    assert row["text"] == "合并内容"
++
++
++def test_content_limit_counts_utf8_bytes_for_chinese(make_docx, monkeypatch):
++    monkeypatch.setattr(docx_parser, "CONTENT_LIMIT_BYTES", 20)
++    parsed = _parse(
++        make_docx,
++        [("标", None), ("题", None), ("中", None), ("文", None), ("测", None), ("试", None)],
++    )
++    assert parsed["content_text"] == "标\n题\n中\n文\n测"
++    assert len(parsed["content_text"].encode("utf-8")) == 19
++    assert parsed["scan_coverage"]["content_truncated"] is True
++    assert parsed["para_map"][-1]["included_in_content"] is False
++
++
++def test_content_limit_counts_utf8_bytes_for_english(make_docx, monkeypatch):
++    monkeypatch.setattr(docx_parser, "CONTENT_LIMIT_BYTES", 20)
++    parsed = _parse(
++        make_docx,
++        [("aaaa", None), ("bbbb", None), ("cccc", None), ("dddd", None), ("eeee", None)],
++    )
++    assert parsed["content_text"] == "aaaa\nbbbb\ncccc\ndddd"
++    assert len(parsed["content_text"].encode("utf-8")) == 19
++    assert parsed["scan_coverage"]["content_truncated"] is True
++
++
++def test_content_limit_counts_utf8_bytes_for_mixed_text(make_docx, monkeypatch):
++    monkeypatch.setattr(docx_parser, "CONTENT_LIMIT_BYTES", 20)
++    parsed = _parse(
++        make_docx,
++        [("中文", None), ("abc", None), ("汉字", None), ("xy", None), ("z", None)],
++    )
++    assert parsed["content_text"] == "中文\nabc\n汉字\nxy"
++    assert len(parsed["content_text"].encode("utf-8")) == 20
++    assert parsed["scan_coverage"]["content_truncated"] is True
++
+diff --git a/tests/test_paper_service.py b/tests/test_paper_service.py
+index adc2203..5297eb4 100644
+--- a/tests/test_paper_service.py
++++ b/tests/test_paper_service.py
+@@ -8,6 +8,7 @@ import pytest
+ 
+ from database import db
+ from parsers import docx_parser
++from repositories import document_repo
+ from services import paper_service, project_service
+ from ui import view_models
+ 
+@@ -302,3 +303,168 @@ def test_parser_parses_table_inside_reference_section(make_docx):
+     assert parsed["scan_coverage"]["section_coverage_sufficient"] is True
+     assert parsed["scan_coverage"]["unsupported"]["tables_fully_parsed"] == 1
+     assert any(item.get("source") == "table" for item in parsed["para_map"])
++
++
++def test_supplement_upload_does_not_demote_current_main(
++    db_path, upload_dir, make_docx
++):
++    project_id = _seed_project(db_path)
++    data = make_docx(
++        [
++            ("论文", None),
++            ("参考文献", "Heading 1"),
++            ("[1] 张三. 论文 A.", None),
++        ]
++    )
++    first = paper_service.ingest_docx(project_id, "a.docx", data, db_path=db_path)
++    second = paper_service.ingest_docx(project_id, "b.docx", data, db_path=db_path)
++    supplement = paper_service.ingest_docx(
++        project_id, "supplement.docx", data, role="supplement", db_path=db_path
++    )
++
++    rows = db.read_transaction(
++        lambda conn: {
++            row[0]: (row[1], row[2])
++            for row in conn.execute(
++                "SELECT id, role, is_current FROM documents WHERE project_id = ?",
++                (project_id,),
++            ).fetchall()
++        },
++        db_path=db_path,
++    )
++    assert rows[first["document_id"]] == ("main", 0)
++    assert rows[second["document_id"]] == ("main", 1)
++    assert rows[supplement["document_id"]] == ("supplement", 0)
++
++    current_main = db.read_transaction(
++        lambda conn: conn.execute(
++            """SELECT id FROM documents
++               WHERE project_id = ? AND role = 'main' AND is_current = 1""",
++            (project_id,),
++        ).fetchone()[0],
++        db_path=db_path,
++    )
++    assert current_main == second["document_id"]
++
++
++def test_supplement_lifecycle_never_changes_main_state(
++    db_path, upload_dir, make_docx
++):
++    project_id = _seed_project(db_path)
++    main_a = make_docx(
++        [("主文档 A", None), ("正文 [1]。", None), ("参考文献", "Heading 1"), ("[1] 甲", None)]
++    )
++    main_b = make_docx(
++        [("主文档 B", None), ("正文 [1]。", None), ("参考文献", "Heading 1"), ("[1] 乙", None)]
++    )
++    supplement_1 = make_docx(
++        [("补充材料 1", None), ("参考文献", "Heading 1"), ("[1] 补充一", None)]
++    )
++    supplement_2 = make_docx(
++        [("补充材料 2", None), ("参考文献", "Heading 1"), ("[1] 补充二", None)]
++    )
++
++    first = paper_service.ingest_docx(project_id, "main-a.docx", main_a, db_path=db_path)
++    main_id = first["document_id"]
++    before = db.read_transaction(
++        lambda conn: {
++            "main_id": document_repo.fetch_current_document(conn, project_id)["id"],
++            "main_refs": conn.execute(
++                'SELECT COUNT(*) FROM "references" WHERE document_id = ?',
++                (main_id,),
++            ).fetchone()[0],
++            "citation_sync": conn.execute(
++                "SELECT citation_sync FROM documents WHERE id = ?", (main_id,)
++            ).fetchone()[0],
++            "reference_list_sync": conn.execute(
++                "SELECT reference_list_sync FROM documents WHERE id = ?", (main_id,)
++            ).fetchone()[0],
++            "version_count": conn.execute(
++                "SELECT COUNT(*) FROM documents WHERE project_id = ?", (project_id,)
++            ).fetchone()[0],
++        },
++        db_path=db_path,
++    )
++
++    supplement_1_row = paper_service.ingest_docx(
++        project_id, "supp-1.docx", supplement_1, role="supplement", db_path=db_path
++    )
++    supplement_dup = paper_service.ingest_docx(
++        project_id, "supp-1.docx", supplement_1, role="supplement", db_path=db_path
++    )
++    supplement_2_row = paper_service.ingest_docx(
++        project_id, "supp-2.docx", supplement_2, role="supplement", db_path=db_path
++    )
++    parse_failed = paper_service.ingest_docx(
++        project_id, "broken.docx", b"not a docx", role="supplement", db_path=db_path
++    )
++    with pytest.raises(paper_service.UnsupportedFileError):
++        paper_service.ingest_docx(
++            project_id, "bad.txt", b"plain", role="supplement", db_path=db_path
++        )
++
++    after = db.read_transaction(
++        lambda conn: {
++            "main_id": document_repo.fetch_current_document(conn, project_id)["id"],
++            "main_refs": conn.execute(
++                'SELECT COUNT(*) FROM "references" WHERE document_id = ?',
++                (main_id,),
++            ).fetchone()[0],
++            "citation_sync": conn.execute(
++                "SELECT citation_sync FROM documents WHERE id = ?", (main_id,)
++            ).fetchone()[0],
++            "reference_list_sync": conn.execute(
++                "SELECT reference_list_sync FROM documents WHERE id = ?", (main_id,)
++            ).fetchone()[0],
++            "supp_refs": conn.execute(
++                'SELECT document_id, COUNT(*) FROM "references" WHERE document_id IN (?, ?, ?) GROUP BY document_id',
++                (
++                    supplement_1_row["document_id"],
++                    supplement_dup["document_id"],
++                    supplement_2_row["document_id"],
++                ),
++            ).fetchall(),
++            "roles": conn.execute(
++                "SELECT id, role, is_current FROM documents WHERE project_id = ? ORDER BY id",
++                (project_id,),
++            ).fetchall(),
++        },
++        db_path=db_path,
++    )
++
++    assert after["main_id"] == before["main_id"] == main_id
++    assert after["main_refs"] == before["main_refs"] == 1
++    assert after["citation_sync"] == before["citation_sync"]
++    assert after["reference_list_sync"] == before["reference_list_sync"]
++    assert parse_failed["parse_status"] == "failed"
++    assert all(ref_count == 1 for _, ref_count in after["supp_refs"])
++    assert len(after["supp_refs"]) == 3
++
++    roles = {row[0]: (row[1], row[2]) for row in after["roles"]}
++    assert roles[main_id] == ("main", 1)
++    assert roles[supplement_1_row["document_id"]] == ("supplement", 0)
++    assert roles[supplement_dup["document_id"]] == ("supplement", 0)
++    assert roles[supplement_2_row["document_id"]] == ("supplement", 0)
++    assert roles[parse_failed["document_id"]] == ("supplement", 0)
++
++    # 主文档替换：新旧切换与 supplement 保持在同一事务内，最终只有一个当前 main。
++    replacement = paper_service.ingest_docx(
++        project_id, "main-b.docx", main_b, db_path=db_path
++    )
++    final_roles = db.read_transaction(
++        lambda conn: {
++            row[0]: (row[1], row[2])
++            for row in conn.execute(
++                "SELECT id, role, is_current FROM documents WHERE project_id = ?",
++                (project_id,),
++            ).fetchall()
++        },
++        db_path=db_path,
++    )
++    assert final_roles[main_id] == ("main", 0)
++    assert final_roles[replacement["document_id"]] == ("main", 1)
++    assert sum(
++        1 for role, is_current in final_roles.values()
++        if role == "main" and is_current == 1
++    ) == 1
++    assert final_roles[supplement_1_row["document_id"]] == ("supplement", 0)
+diff --git a/tests/test_real_db_guard.py b/tests/test_real_db_guard.py
+index b329f4d..b0a7d46 100644
+--- a/tests/test_real_db_guard.py
++++ b/tests/test_real_db_guard.py
+@@ -1,10 +1,10 @@
+-"""真实库双重拦截测试（ADR-013：测试数据隔离）。
++"""真实库拦截测试（ADR-013、阶段一修正）。
+ 
+ 1. 测试工具层：``tests/conftest.py`` 自动把默认路径指向临时目录。
+-2. 数据库工厂层：``database/db.py`` 在测试进程中拒绝连接真实库。
+-3. CLI 层：``scripts/init_db.py`` 在测试进程中拒绝对真实库执行初始化/迁移。
++2. 数据库工厂层：``database/db.py`` 在 pytest 进程**无条件**拒绝真实库。
++3. 初始化/迁移层：``scripts/init_db.py::initialize`` 与 CLI 同样无条件拒绝。
+ 
+-本文件只把临时路径"当作"真实库来验证守卫，不会打开 ``data/paperproof.db``。
++本文件只把临时路径“当作”真实库来验证守卫，不会打开 ``data/paperproof.db``。
+ """
+ 
+ from __future__ import annotations
+@@ -19,31 +19,79 @@ from scripts import init_db
+ def test_db_factory_refuses_real_database_under_pytest(tmp_path, monkeypatch):
+     fake_real = tmp_path / "paperproof.db"
+     monkeypatch.setattr(config, "REAL_DB_PATH", fake_real)
+-    monkeypatch.delenv(db.ALLOW_REAL_DB_ENV, raising=False)
+ 
+     with pytest.raises(db.DatabaseConfigurationError, match="真实数据库"):
+         db.connect(fake_real)
+     assert not fake_real.exists()
+ 
+ 
+-def test_db_factory_allows_explicit_override_only(tmp_path, monkeypatch):
++def test_db_factory_cannot_bypass_with_env_under_pytest(tmp_path, monkeypatch):
+     fake_real = tmp_path / "paperproof.db"
+     monkeypatch.setattr(config, "REAL_DB_PATH", fake_real)
+-    monkeypatch.setenv(db.ALLOW_REAL_DB_ENV, "1")
++    monkeypatch.setenv("PAPERPROOF_ALLOW_REAL_DB", "1")
+ 
+-    conn = db.connect(fake_real)
+-    try:
+-        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+-    finally:
+-        conn.close()
++    with pytest.raises(db.DatabaseConfigurationError, match="环境变量不可绕过|禁止"):
++        db.connect(fake_real)
++    assert not fake_real.exists()
+ 
+ 
+-def test_cli_refuses_real_database_under_pytest(tmp_path, monkeypatch, capsys):
++def test_cli_refuses_real_database_under_pytest_even_with_env(
++    tmp_path, monkeypatch, capsys
++):
+     fake_real = tmp_path / "paperproof.db"
+     monkeypatch.setattr(config, "REAL_DB_PATH", fake_real)
+     monkeypatch.setattr(config, "DB_PATH", fake_real)
+-    monkeypatch.delenv(db.ALLOW_REAL_DB_ENV, raising=False)
++    monkeypatch.setenv("PAPERPROOF_ALLOW_REAL_DB", "1")
+ 
+     assert init_db.main([]) == 2
+     assert not fake_real.exists()
+     assert "REFUSED" in capsys.readouterr().out
++
++
++def test_initialize_refuses_real_database_under_pytest_even_with_env(
++    tmp_path, monkeypatch
++):
++    fake_real = tmp_path / "paperproof.db"
++    monkeypatch.setattr(config, "REAL_DB_PATH", fake_real)
++    monkeypatch.setenv("PAPERPROOF_ALLOW_REAL_DB", "1")
++
++    with pytest.raises(db.DatabaseConfigurationError, match="真实数据库"):
++        init_db.initialize(fake_real)
++    assert not fake_real.exists()
++
++
++def test_probe_refuses_real_database_under_pytest_even_with_env(
++    tmp_path, monkeypatch
++):
++    fake_real = tmp_path / "paperproof.db"
++    monkeypatch.setattr(config, "REAL_DB_PATH", fake_real)
++    monkeypatch.setenv("PAPERPROOF_ALLOW_REAL_DB", "1")
++
++    with pytest.raises(db.DatabaseConfigurationError, match="真实数据库"):
++        init_db._existing_version(fake_real)
++    assert not fake_real.exists()
++
++
++def test_backup_refuses_real_database_under_pytest(tmp_path, monkeypatch):
++    fake_real = tmp_path / "paperproof.db"
++    monkeypatch.setattr(config, "REAL_DB_PATH", fake_real)
++    monkeypatch.setattr(config, "BACKUPS_DIR", tmp_path / "backups")
++    monkeypatch.setenv("PAPERPROOF_ALLOW_REAL_DB", "1")
++
++    with pytest.raises(db.DatabaseConfigurationError, match="真实数据库"):
++        db.backup_database(fake_real)
++    assert not (tmp_path / "backups").exists()
++
++
++def test_non_pytest_process_can_connect_real_path(tmp_path, monkeypatch):
++    """非 pytest 进程保留合法连接能力（人工验证场景），不创建真实库。"""
++
++    fake_real = tmp_path / "paperproof.db"
++    monkeypatch.setattr(config, "REAL_DB_PATH", fake_real)
++    monkeypatch.setattr(db, "_under_pytest", lambda: False)
++
++    conn = db.connect(fake_real)
++    try:
++        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
++    finally:
++        conn.close()
+diff --git a/ui/view_models.py b/ui/view_models.py
+index 506e0b8..6d56d7c 100644
+--- a/ui/view_models.py
++++ b/ui/view_models.py
+@@ -134,14 +134,28 @@ def citation_issue_rows(detail: dict | None) -> list[dict]:
+ 
+ 
+ def citation_uncited_rows(detail: dict | None) -> list[dict]:
+-    """未被正文引用的系统文献：独立诊断，不参与 citation_sync 状态判定。"""
++    """未被正文引用的系统文献：逐条给出判定，仅 confirmed 具备 finding 依据。"""
+ 
+     if not detail:
+         return []
++    assessments = detail.get("uncited_assessments") or []
++    rows = [item for item in assessments if item.get("conclusion") != "cited"]
++    if rows:
++        return [
++            {
++                "系统编号": item.get("seq_no"),
++                "原文片段": _snippet(item.get("text")),
++                "判定": item.get("conclusion_label") or item.get("conclusion"),
++                "是否具备 finding 依据": "是" if item.get("finding_eligible") else "否（仅候选）",
++            }
++            for item in rows
++        ]
+     return [
+         {
+             "系统编号": item.get("seq_no"),
+             "原文片段": _snippet(item.get("text")),
++            "判定": "旧诊断（未分档）",
++            "是否具备 finding 依据": "否（旧数据）",
+         }
+         for item in detail.get("uncited_references", [])
+     ]
+diff --git a/ui/views.py b/ui/views.py
+index 960bd21..63fbdb4 100644
+--- a/ui/views.py
++++ b/ui/views.py
+@@ -194,6 +194,28 @@ def _render_status(status: str, reason_code: str | None) -> None:
+ 
+ 
+ def _render_citation_details(detail: dict) -> None:
++    if detail.get("stale"):
++        st.info(detail.get("note") or "参考文献编号已变化，旧检查结果失效，请重新检查。")
++        previous = detail.get("previous_counts") or {}
++        if any(value is not None for value in previous.values()):
++            st.caption(
++                "失效前摘要（仅供参考）：引用出现 "
++                f"{previous.get('occurrence_count', 0)} 次，未匹配 "
++                f"{previous.get('dangling_occurrence_count', 0)} 次，未引用诊断 "
++                f"{previous.get('uncited_reference_count', 0)} 条。"
++            )
++        previous_coverage = detail.get("previous_coverage") or {}
++        st.caption(
++            "旧检查覆盖状态："
++            + ("充分" if previous_coverage.get("sufficient") else "不足或未记录")
++            + "。诊断已过期，页面不据此判定覆盖不足，也不会显示为确定 finding。"
++        )
++        st.caption(
++            "本检查只验证编号映射与机械一致性：不判断引用是否支持观点、不论证是否成立、"
++            "不判断是否读过文献；仅识别方括号数字引用，其他引用格式未覆盖。"
++        )
++        return
++
+     counts = view_models.citation_counts(detail)
+     st.write(
+         f"引用出现 {counts['occurrence_count']} 次，涉及 {counts['distinct_reference_count']} 篇不同文献；"
+@@ -206,9 +228,7 @@ def _render_citation_details(detail: dict) -> None:
+ 
+     coverage = detail.get("coverage") or {}
+     warnings = view_models.citation_coverage_warnings(detail)
+-    if detail.get("stale"):
+-        st.info(detail.get("note") or "参考文献编号已变化，旧检查结果失效，请重新检查。")
+-    elif not coverage.get("sufficient", False):
++    if not coverage.get("sufficient", False):
+         st.warning("；".join(warnings))
+     else:
+         st.caption("；".join(warnings))
+@@ -232,26 +252,58 @@ def _render_citation_details(detail: dict) -> None:
+             or "未检测到可识别的正文引用；不代表论文没有引用，需人工确认引用格式。"
+         )
+ 
+-    uncited_heading = (
+-        "未被正文引用的系统文献（独立诊断）"
+-        if detail.get("uncited_conclusive", False)
+-        else "可能未被正文引用的系统文献（结果不确定）"
++    uncited_status = detail.get("uncited_status") or (
++        "confirmed" if detail.get("uncited_conclusive") else "unknown"
+     )
++    uncited_heading = {
++        "confirmed": "未被正文引用的系统文献（独立诊断）",
++        "coverage_insufficient": "可能未被正文引用的系统文献（覆盖不足）",
++        "no_recognizable_citations": "无法确认是否未被引用（未检测到可识别引用）",
++        "numbering_unreliable": "可能未被正文引用的系统文献（编号信息不可靠）",
++        "mapping_uncertain": "可能未被正文引用的系统文献（存在无法映射的引用）",
++        "unsupported_citation_formats": "可能未被正文引用的系统文献（存在未支持引用格式）",
++        "citation_parse_uncertain": "可能未被正文引用的系统文献（引用解析不完整）",
++        "no_uncited_references": "无未被正文引用的系统文献",
++    }.get(uncited_status, "可能未被正文引用的系统文献（结果不确定）")
+     st.subheader(uncited_heading)
+     uncited_rows = view_models.citation_uncited_rows(detail)
+     if uncited_rows:
+         st.dataframe(uncited_rows, use_container_width=True, hide_index=True)
+     else:
+         st.caption("无未被正文引用的系统文献。")
+-    if detail.get("uncited_conclusive", False):
++    if uncited_status == "confirmed":
+         st.caption("该项仅作为诊断信息，不影响 citation_sync；是否存在问题需人工判断。")
+-    elif not (detail.get("coverage") or {}).get("sufficient", False):
++    elif uncited_status == "coverage_insufficient":
+         st.warning(
+             "覆盖不足，无法断言这些文献未被引用；按方案 C 仅列入候选，不写入 findings 表。"
+         )
++    elif uncited_status == "no_recognizable_citations":
++        st.warning(
++            "未检测到可识别的方括号数字引用，无法断言这些文献未被引用；"
++            "可能为作者—年份、上标或其他不受支持的格式，仅列入候选，不写入 findings 表。"
++        )
++    elif uncited_status == "numbering_unreliable":
++        st.warning(
++            "系统编号信息不可靠，无法确认这些文献是否未被引用；暂仅列入候选，不写入 findings 表（口径待定）。"
++        )
++    elif uncited_status == "mapping_uncertain":
++        st.warning(
++            "正文存在无法映射的引用编号，可能指向这些文献；仅列入候选，不写入 findings 表。"
++        )
++    elif uncited_status == "unsupported_citation_formats":
++        st.warning(
++            "正文存在作者—年份、上标等未支持引用格式，无法确认这些文献是否未被引用；"
++            "仅列入候选，不写入 findings 表。"
++        )
++    elif uncited_status == "citation_parse_uncertain":
++        st.warning(
++            "引用标记解析不完整，无法确认这些文献是否未被引用；暂仅列入候选，不写入 findings 表。"
++        )
++    elif uncited_status == "no_uncited_references":
++        st.caption("系统有效文献均已被正文引用。")
+     else:
+         st.warning(
+-            "系统编号异常，无法可靠确认这些文献未被引用；暂仅列入候选，不写入 findings 表（口径待定）。"
++            "引用标记解析不完整，无法确认这些文献是否未被引用；暂仅列入候选，不写入 findings 表。"
+         )
+ 
+     st.caption(

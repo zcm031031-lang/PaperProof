@@ -1,0 +1,9 @@
+# PaperProof 2.3 — 直接依赖精确锁定（D8）
+# 运行环境：Python 3.11.9（d:\PaperProof\.venv），解释器链接 SQLite 3.45.1
+# 版本来源：实际安装后 pip list --format=freeze 输出，且逐个导入验证通过（2026-12-13）
+streamlit==1.68.0
+python-docx==1.2.0
+pydantic==2.14.4
+
+# 测试依赖（阶段一 B 实际安装并运行）
+pytest==9.2.0
