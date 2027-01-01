@@ -33,10 +33,11 @@ PROCESS_TEST = "test"
 PROCESS_NON_TEST = "non_test"
 PROCESS_UNKNOWN = "unknown"
 
-#: 数据库身份三态：真实库 / 独立库 / 无法确认。
+#: 数据库身份三态：真实库 / 独立库 / 无法确认；另加随仓库分发的自带只读演示库。
 DB_REAL = "real_database"
 DB_INDEPENDENT = "independent_database"
 DB_UNKNOWN = "unknown"
+DB_BUNDLED_DEMO = "bundled_demo"
 
 #: 进程内单调标记：一旦识别为测试进程，不再回落。
 _TEST_MODE_LATCH = False
@@ -161,6 +162,14 @@ def identify_database(path: Path | str) -> str:
     if cand_norm == real_norm or cand_norm in {real_norm + "-wal", real_norm + "-shm"}:
         return DB_REAL
 
+    # 随仓库分发的自带只读演示库：按精确路径识别，不依赖正式库是否存在作为基准。
+    try:
+        demo_norm = _normalized(config.BUNDLED_DEMO_DB_PATH)
+    except (OSError, RuntimeError, ValueError):
+        demo_norm = None
+    if demo_norm is not None and cand_norm == demo_norm:
+        return DB_BUNDLED_DEMO
+
     try:
         cand_exists = candidate.exists()
         real_exists = real.exists()
@@ -241,7 +250,10 @@ def assert_path_allowed(path: Path | str, purpose: str = "数据库访问") -> N
     mode = detect_process_mode()
     identity = identify_database(path)
 
-    if mode == PROCESS_TEST:
+    if identity == DB_BUNDLED_DEMO:
+        # 自带演示库仅在公开演示（只读）模式下可用；始终强制只读连接（见 connect）。
+        allowed = config.public_demo_enabled()
+    elif mode == PROCESS_TEST:
         allowed = identity == DB_INDEPENDENT
     elif mode == PROCESS_NON_TEST:
         if identity == DB_INDEPENDENT:
@@ -350,26 +362,34 @@ def connect(db_path: Path | str | None = None, *, read_only: bool = False) -> sq
     """创建并配置连接；任何 PRAGMA 校验失败都抛 ``DatabaseConfigurationError``。"""
 
     path = Path(db_path) if db_path is not None else config.DB_PATH
+    identity = identify_database(path)
+    immutable = identity == DB_BUNDLED_DEMO
+    if immutable and config.public_demo_enabled():
+        # 自带演示库永远只读，避免任何写操作或 WAL 侧车文件副作用。
+        read_only = True
     assert_path_allowed(path, "连接数据库")
 
     if read_only:
         if not path.exists():
             raise DatabaseConfigurationError(f"只读连接要求数据库文件已存在：{path}")
-        uri = f"file:{path.as_posix()}?mode=ro"
+        suffix = "?mode=ro&immutable=1" if immutable else "?mode=ro"
+        uri = f"file:{path.as_posix()}{suffix}"
         conn = sqlite3.connect(uri, uri=True, isolation_level=None, timeout=config.SQLITE_CONNECT_TIMEOUT_S)
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(path), isolation_level=None, timeout=config.SQLITE_CONNECT_TIMEOUT_S)
 
     try:
-        _configure_connection(conn, read_only=read_only)
+        _configure_connection(conn, read_only=read_only, immutable=immutable)
     except BaseException:
         conn.close()
         raise
     return conn
 
 
-def _configure_connection(conn: sqlite3.Connection, *, read_only: bool) -> None:
+def _configure_connection(
+    conn: sqlite3.Connection, *, read_only: bool, immutable: bool = False
+) -> None:
     conn.execute(f"PRAGMA busy_timeout = {config.BUSY_TIMEOUT_MS}")
     busy_timeout = conn.execute("PRAGMA busy_timeout").fetchone()[0]
     if busy_timeout != config.BUSY_TIMEOUT_MS:
@@ -379,7 +399,13 @@ def _configure_connection(conn: sqlite3.Connection, *, read_only: bool) -> None:
         journal_mode = conn.execute(f"PRAGMA journal_mode = {config.JOURNAL_MODE}").fetchone()[0]
     else:
         journal_mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
-    if str(journal_mode).lower() != config.JOURNAL_MODE.lower():
+    if immutable:
+        # immutable 只读打开不会激活 WAL，SQLite 报告 delete；接受两种只读报告值。
+        if str(journal_mode).lower() not in {"wal", "delete"}:
+            raise DatabaseConfigurationError(
+                f"journal_mode 校验失败：只读不可变连接期望 wal/delete，实际 {journal_mode}"
+            )
+    elif str(journal_mode).lower() != config.JOURNAL_MODE.lower():
         raise DatabaseConfigurationError(f"journal_mode 校验失败：期望 {config.JOURNAL_MODE}，实际 {journal_mode}")
 
     if not read_only:
