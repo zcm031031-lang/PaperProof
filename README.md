@@ -91,7 +91,7 @@ $env:PAPERPROOF_STORAGE_DIR="d:\PaperProof\data\runtime\storage"
 
 - `run_app.ps1` 在无参数、无继承环境变量时使用独立运行库 `data\runtime\paperproof_0_1.db` 与独立存储根 `data\runtime\storage`，不会回落正式库或正式 storage。
 - 父 shell 中继承来的 `PAPERPROOF_DB_PATH` / `PAPERPROOF_STORAGE_DIR` / 正式数据确认开关不会被静默采用：必须用 `-DbPath` / `-StorageDir` 显式覆盖，或加 `-AcceptEnvironment` 显式确认，否则脚本拒绝启动（退出码 2）。
-- 直接 `streamlit run app.py` 未显式设置独立数据库与独立存储根时**会被启动闸门拒绝**（页面显示可读指引并停止，不创建任何目录、不连接数据库）；如需手动启动，请同时设置 `PAPERPROOF_DB_PATH` 与 `PAPERPROOF_STORAGE_DIR`。
+- 直接 `streamlit run app.py` 且**未设置任何 `PAPERPROOF_*` 环境变量**时，自动进入**自带只读公开演示模式**（见第 16 节），使用随仓库分发的演示库与演示存储根，不创建目录、不连接正式库/正式 storage；显式设置 `PAPERPROOF_DB_PATH` / `PAPERPROOF_STORAGE_DIR` 时保持原有行为（只设置部分变量或指向正式数据仍未显式确认时仍会被启动闸门拒绝）。
 - 启动探测只读校验：库存在、`user_version == 2304`、`documents` 必需列齐全；不满足时显示阻断页并停止。
 - **启动流程尚未在本阶段重新执行验证**；运行库版本未知时不得认为演示库可直接启动。
 
@@ -100,6 +100,7 @@ $env:PAPERPROOF_STORAGE_DIR="d:\PaperProof\data\runtime\storage"
 | 目录 | 内容 | 是否入库 |
 |---|---|---|
 | `data/demo/` | 演示数据存放位置（当前仅 `.gitkeep`） | 仅 `.gitkeep` |
+| `demo/` | 随仓库分发的只读演示库 `paperproof_demo.db` 与演示存储 `storage/`（报告快照、附件、上传样例） | 是（只读打开，不写回） |
 | `data/runtime/` | 运行库（SQLite 及 WAL/SHM） | 否 |
 | `data/runtime/storage/` | 独立运行存储根（uploads/attachments/reports/audit/backups/feedback） | 否 |
 | `storage/uploads/` | 上传的 DOCX 原件（正式 storage，默认阻断） | 否（用户数据） |
@@ -173,3 +174,14 @@ $env:PAPERPROOF_STORAGE_DIR="d:\PaperProof\data\runtime\storage"
 - `PaperProof_2.3_TEST_PLAN.md`：测试计划
 - `docs/decisions/`：ADR（含草案与已取代归档）
 - `docs/revisions/`：PDR Addendum
+
+## 16. 自带只读演示模式（在线演示）与验证记录
+
+- **触发条件**：未设置任何显式运行配置（`PAPERPROOF_DB_PATH`、`PAPERPROOF_STORAGE_DIR`、`PAPERPROOF_ALLOW_REAL_DB`、`PAPERPROOF_ALLOW_REAL_STORAGE`），运行路径仍为默认值，且仓库内存在 `demo/paperproof_demo.db`；或显式设置 `PAPERPROOF_PUBLIC_DEMO=1` 且未指定其他运行配置。任何显式配置都保持原有行为，正式库与正式 storage 仍默认拒绝连接。
+- **实现方式**：`app.py` 启动时由 `config.should_enter_bundled_demo()` 判定并调用 `config.enter_bundled_demo_mode()`，把 `DB_PATH` / `STORAGE_DIR` 指向 `demo/paperproof_demo.db` 与 `demo/storage/`，同时置为公开演示只读模式。演示库始终以 `mode=ro&immutable=1` 只读打开，不产生 `-wal` / `-shm` 侧车文件；`config.ensure_directories()` 在该模式下不创建任何目录；所有写入口由 `PublicDemoReadOnlyError` 拦截。
+- **演示数据**：两个演示项目、各自终版报告快照与 G1–G7 门禁结果、学生说明与教师复核、附件样例；随仓库分发的 `demo/paperproof_demo.db` 为只读副本，不修改原始演示库。
+- **验证记录（2027-01-01，本机）**：
+  1. 干净环境 AppTest（清除全部 `PAPERPROOF_*` 与 `PYTEST_*`，不设 `PAPERPROOF_DB_PATH`）：首页显示公开演示提示；项目选择器列出两个演示项目；两个演示项目的全部 10 个页面均无异常渲染；两个项目的证据报告页均显示终版报告与历史快照「正常（文件与记录一致）」，并提供「下载该历史快照（HTML）」；上传页无文件上传器、反馈页无提交表单、侧栏无「新建项目」；演示库与 `demo/` 文件树在验证前后完全一致（未新增任何文件）。
+  2. 干净环境实际启动 `streamlit run app.py --server.headless true`：`/_stcore/health` 返回 200，首页返回 200，启动日志无异常；演示资产保持不变。
+  3. 写拦截：演示模式下 `db.write_transaction` 抛出 `PublicDemoReadOnlyError`；报告快照读取校验通过（`demo/paperproof_demo.db` SHA-256 与原始副本一致：`4e9eb75c57d650638985fa8932d304d2d5ffa030595102f480c7fbb2df10273d`）。
+  4. 自动化回归：新增 `tests/test_bundled_demo_mode.py` 与 `tests/test_app_report_page.py` 共 14 项全部通过。
